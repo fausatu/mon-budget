@@ -92,7 +92,7 @@ if(!url){
  // rappels : l'appareil s'abonne, la base envoie même quand l'app est fermée
  const ra=document.createElement('div');ra.className='rap';
  const peut='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,octets=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
- const inscrit=async()=>peut?(await(await navigator.serviceWorker.ready).pushManager.getSubscription()):null;
+ const inscrit=async()=>peut?(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription():null;
  async function abonner(){const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:octets(window.CONFIG.rappels)}),k=s.toJSON();
   verif(await sb.from('abonnements').upsert({endpoint:k.endpoint,p256dh:k.keys.p256dh,auth:k.keys.auth},{onConflict:'endpoint'}))}
  async function arrete(){const s=await inscrit();if(!s)return;verif(await sb.from('abonnements').delete().eq('endpoint',s.endpoint));await s.unsubscribe()}
