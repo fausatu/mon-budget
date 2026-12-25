@@ -48,7 +48,10 @@ if(!url){
    for(const x of l)m.set(x.collection+'/'+x.id,x.donnees);
    if(l.length<1000)break}
   if(n!==tour||!uid)return; // une lecture plus récente est partie
-  docs=m;pret=true;previens()}
+  docs=m;pret=true;
+  // demande toutes les photos d'un coup, pour qu'elles soient prêtes en changeant de mois
+  for(const[c,d]of m)if(c.startsWith('produits/'))for(const x of[d,...d.alts||[]])window.PHOTO(x.asset||(x.img?'produits/'+x.img+'.jpg':''));
+  previens()}
  const recharge=()=>{if(!uid)return;clearTimeout(mt);mt=setTimeout(()=>charge().catch(()=>{}),250)};
 
  // photos : dossier privé, liens valables 1 h, redemandés avant la fin
@@ -74,7 +77,14 @@ if(!url){
   const{error}=await sb.auth.signInWithPassword({email:el('po-m').value.trim(),password:el('po-p').value});
   el('po-ok').disabled=false;el('po-p').value='';
   if(error)el('po-e').textContent=error.status===400?'E-mail ou mot de passe incorrect.':'Connexion impossible. Vérifie ton internet et réessaie.'};
- const b=document.createElement('button');b.type='button';b.className='sortir';b.textContent='Me déconnecter';b.onclick=()=>sb.auth.signOut({scope:'local'});el('da').append(b);
+ const b=document.createElement('button');b.type='button';b.className='sortir';b.textContent='Me déconnecter';b.onclick=()=>sb.auth.signOut({scope:'local'});
+ // images : « carte-xxx.jpg » va dans les cartes, le reste dans les produits
+ const im=document.createElement('label');im.className='importe';im.innerHTML='<span>Ajouter mes images</span><input type="file" accept="image/*" multiple>';
+ im.lastChild.onchange=async e=>{const l=[...e.target.files],t=im.firstChild;let ok=0;if(!l.length||!uid)return;
+  for(const f of l){const n=f.name.toLowerCase(),c=n.startsWith('carte-')?'cartes/'+n.slice(6):'produits/'+n;t.textContent=`Envoi ${ok+1} sur ${l.length}`;
+   const{error}=await sb.storage.from(BP).upload(uid+'/'+c,f,{contentType:f.type});if(!error||String(error.statusCode)==='409'||/exists/i.test(error.message))ok++}
+  if(ok===l.length)return location.reload();t.textContent=`${l.length-ok} image${l.length-ok>1?'s':''} pas envoyée${l.length-ok>1?'s':''}, réessaie`;e.target.value=''};
+ el('da').append(im,b);
 }
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

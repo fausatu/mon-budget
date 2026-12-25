@@ -174,3 +174,4 @@ body.ferme>:not(#porte){display:none!important}
 #porte button{min-height:52px;margin-top:6px}#porte p{min-height:24px;color:var(--neg);text-align:center;font-size:15px}
 #essai{padding:7px 16px;background:var(--fonce);color:#fff;font-size:14px;font-weight:600;text-align:center}
 .sortir{width:100%;margin-top:10px;border:0;background:none;color:var(--soft);font-weight:500}
+.importe{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.importe span{font-size:16px;font-weight:600;color:var(--ink)}
