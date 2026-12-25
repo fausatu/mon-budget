@@ -65,12 +65,8 @@ Deno.serve(async (req) => {
     if (secret) {
       const a = Buffer.from(secret), b = Buffer.from(c.minuteur);
       if (a.length !== b.length || !timingSafeEqual(a, b)) return rep({ erreur: "refusé" }, 401);
-      const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-      const jour = `${p.year}-${p.month}-${p.day}`, h = +p.hour, abos = await appareils(), bilan = [];
-      const l = ok(await sb.from("rappels").select("*").lte("heure", h).gte("heure", h - 3))!;
-      const fin = new Date(Date.UTC(+p.year, +p.month, 0)).getUTCDate();
-      for (const r of l) {
-        if (Math.min(r.jour, fin) !== +p.day || r.dernier && r.dernier >= jour) continue;
+      const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()), abos = await appareils(), bilan = [];
+      for (const r of ok(await sb.rpc("rappels_dus"))!) {
         const e = await envoie(abos, { id: r.id, titre: r.titre, texte: r.texte, lien: r.lien }, c);
         if (e.recus) ok(await sb.from("rappels").update({ dernier: jour }).eq("id", r.id));
         bilan.push({ id: r.id, ...e });

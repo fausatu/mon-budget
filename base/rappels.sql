@@ -22,7 +22,7 @@ create policy "seulement ses appareils" on public.abonnements for all to authent
 -- Quoi envoyer et quand (jour du mois et heure de Paris ; 30 = dernier jour en février). Lisible par la fonction d'envoi seulement.
 create table public.rappels (
   id text primary key,
-  jour int not null check (jour between 1 and 31),
+  jour int check (jour between 1 and 31), -- vide : voir rappels_dus
   heure int not null check (heure between 0 and 20),
   titre text not null,
   texte text not null,
@@ -42,16 +42,34 @@ alter table public.cles_envoi enable row level security;
 revoke all on public.rappels, public.cles_envoi from anon, authenticated;
 grant select, insert, update, delete on public.rappels, public.cles_envoi, public.abonnements to service_role;
 grant select on public.acces to service_role;
+grant select, update on public.documents to service_role;
 
--- Toutes les heures : s'il y a un rappel à envoyer, réveille la fonction. Elle réessaie pendant 3 h si l'envoi échoue.
 create schema if not exists prive;
 revoke all on schema prive from public;
+
+-- Les rappels à envoyer maintenant (heure de Paris). Un envoi raté est réessayé pendant 3 h.
+-- Une question déjà répondue n'est pas envoyée. Après un « non », la « -relance » part tous les 2 jours, jusqu'au « oui » ou à la fin du mois.
+create function public.rappels_dus(p_maintenant timestamp default now() at time zone 'Europe/Paris') returns setof public.rappels
+language sql stable set search_path = '' as $$
+  with d as (select to_char(p_maintenant, 'YYYY-MM') k, p_maintenant::date j),
+  e as (select donnees->'verse'->d.k v, donnees->'achat' a from d, public.documents where collection = 'categories' and id = 'epargne' limit 1),
+  -- par question : répondu « oui » ce mois-ci, et jour du dernier « non » de ce mois-ci
+  q as (select 'verse' id, coalesce(v ? 'ok', false) oui, (v->>'non')::date non from e
+        union all select 'achat', coalesce(a->>'dernier' >= d.k, false), case when a->>'non' like d.k || '%' then (a->>'non')::date end from e, d)
+  select r.* from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '')
+  where extract(hour from p_maintenant) between r.heure and r.heure + 3
+    and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
+    and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
+      else q.non is null and least(r.jour, extract(day from date_trunc('month', p_maintenant) + interval '1 month - 1 day')) = extract(day from p_maintenant) end
+$$;
+revoke execute on function public.rappels_dus(timestamp) from public, anon, authenticated;
+grant execute on function public.rappels_dus(timestamp) to service_role;
+
+-- Toutes les heures : s'il y a un rappel à envoyer, réveille la fonction d'envoi.
 create function prive.lance_rappels(p_url text) returns void language plpgsql set search_path = '' as $$
-declare t timestamp := now() at time zone 'Europe/Paris';
 begin
-  if exists (select 1 from public.rappels where least(jour, extract(day from date_trunc('month', t) + interval '1 month - 1 day')) = extract(day from t) and extract(hour from t) between heure and heure + 3
-             and (dernier is null or dernier < t::date)) then
-    perform net.http_post(url := p_url, body := '{"action":"minuteur"}'::jsonb, timeout_milliseconds := 20000,
+  if exists (select 1 from public.rappels_dus()) then
+    perform net.http_post(url := p_url, body := '{}'::jsonb, timeout_milliseconds := 20000,
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-minuteur', (select minuteur from public.cles_envoi)));
   end if;
 end $$;
@@ -70,3 +88,36 @@ begin
 end $$;
 revoke execute on function public.modifier_documents(jsonb) from public, anon;
 grant execute on function public.modifier_documents(jsonb) to authenticated;
+
+-- Le 2 de chaque mois : l'épargne prévue s'ajoute toute seule, une seule fois par mois (« verse » garde la trace).
+create function prive.ajoute_epargne(p_jour date default (now() at time zone 'Europe/Paris')::date) returns int
+language plpgsql set search_path = '' as $$
+declare k text := to_char(p_jour, 'YYYY-MM'); r record; m numeric; n int := 0;
+begin
+  if extract(day from p_jour) < 2 then return 0; end if;
+  for r in select proprietaire, donnees d from public.documents
+           where collection = 'categories' and id = 'epargne' and donnees ? 'avoir' and donnees ? 'verse' and not (donnees->'verse') ? k for update loop
+    m := round(coalesce(r.d->'mois'->>k, r.d->>'montant', '0')::numeric + coalesce(r.d->'plusMois'->>k, r.d->>'plus', '0')::numeric, 2);
+    update public.documents set donnees = donnees || jsonb_build_object(
+      'verse', (donnees->'verse') || jsonb_build_object(k, jsonb_build_object('m', m, 'auto', true)),
+      'avoir', (donnees->'avoir') || jsonb_build_object('e', coalesce((donnees->'avoir'->>'e')::numeric, 0) + m))
+    where proprietaire = r.proprietaire and collection = 'categories' and id = 'epargne';
+    update public.documents set donnees = donnees || jsonb_build_object('epargne', coalesce((donnees->>'epargne')::numeric, 0) + m)
+    where proprietaire = r.proprietaire and collection = 'bilans' and id = k;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function prive.ajoute_epargne(date) from public;
+-- select cron.schedule('epargne', '1 * * * *', 'select prive.ajoute_epargne()');
+
+-- Cours de bourse : réveille la fonction « cours » après la fermeture.
+
+create function prive.lance_cours(p_url text) returns void language plpgsql set search_path = '' as $$
+begin
+  perform net.http_post(url := p_url, body := '{}'::jsonb, timeout_milliseconds := 20000,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-minuteur', (select minuteur from public.cles_envoi)));
+end $$;
+revoke execute on function prive.lance_cours(text) from public;
+-- select cron.schedule('cours', '30 22 * * 1-5', $$select prive.lance_cours('https://<projet>.supabase.co/functions/v1/cours')$$);
+-- select cron.schedule('cours-matin', '0 5 * * 2-6', $$select prive.lance_cours('https://<projet>.supabase.co/functions/v1/cours')$$);

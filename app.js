@@ -36,7 +36,7 @@ const jm=d=>d.split('-').reverse().slice(0,2).join('/');
 const proch=i=>{const y=Y.filter(y=>duB(y,i)&&!y.paye&&(y.date?new Date(y.date)-now<32*864e5:inM(y))).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'))[0];return y?`<small class="${y.date&&y.date<day(new Date())?'neg':''}">À payer : ${esc(y.nom)}, ${eur(y.montant)}${y.date?' le '+jm(y.date):''}</small>`:''};
 // fin de mois : tout ce qui reste sur Revolut, moins ce qui est réservé, peut partir en épargne
 // mois futur : epargne d'aujourd'hui + les versements prevus jusqu'au mois affiche, a cours constant
-const prevE=(c,k)=>arr((c.mois?.[k]??c.montant)+(c.plusMois?.[k]??c.plus??0)),aVerser=c=>!!c.verse&&!c.verse[key(now)]; // verse = versements du mois déjà confirmés
+const prevE=(c,k)=>arr((c.mois?.[k]??c.montant)+(c.plusMois?.[k]??c.plus??0)),aVerser=c=>!!c.verse&&(!c.verse[key(now)]||!!c.verse[key(now)].non); // verse = versements déjà ajoutés, par mois
 const verseA=(c,fin=key(cur))=>{let t=0;for(let m=mois(now,aVerser(c)?0:1);key(m)<=fin;m=mois(m,1)){const k=key(m);t+=prevE(c,k)}return arr(t)};
 // la plante : une feuille par mois, 9 mois par plante, la premiere commence en decembre 2026. Pleine = mois deja epargne
 const PLD=new Date(2026,11,1),ecart=d=>(d.getFullYear()-PLD.getFullYear())*12+d.getMonth()-PLD.getMonth();
@@ -52,7 +52,7 @@ function plante(){const E=C.find(c=>c.id==='epargne'),n0=Math.floor(Math.max(0,e
 // a l'ouverture de l'epargne seulement : la tige monte puis les feuilles s'ouvrent (rien si l'appareil demande moins d'animations)
 let tp;const pousse=()=>{clearTimeout(tp);const b=$('bud');b.classList.toggle('pousse',bu==='epargne');tp=setTimeout(()=>b.classList.remove('pousse'),4000)};
 const mens=c=>{const p=c.plusMois?.[key(cur)]??c.plus??0;return `<section class="ec em"><p>Chaque mois</p><p class="fm">${eur(arr(mt(c)+p))}</p>${duo([['Salaire',mt(c),1],[esc(c.nomPlus||'Complément'),p,0]])}</section>`};
-const versQ=c=>aVerser(c)&&key(cur)===key(now)?`<section class="ec"><p>Épargne ${de(now)}, bien versée ?</p><button class="rq" data-b="verse">Répondre</button></section>`:'';
+const versQ=c=>{const v=c.verse?.[key(cur)];return v?.auto?`<section class="ec">${v.non?`<p>Épargne ${de(cur)}, pas encore versée</p>`:`<p>Versé en ${nM(cur)}</p><p class="fm">${eur(v.m)}</p>`}<button class="rq" data-b="verse">${v.ok?'Modifier':'Répondre'}</button></section>`:''};
 // mois dont l'achat n'est pas encore confirme (achat.dernier = dernier mois regle), sinon null
 const moisA=q=>{if(!q?.dernier)return null;const m=mois(now,now.getDate()>=q.jour?0:-1);return key(m)>q.dernier?m:null};
 // paye pour les actions et prochain achat (categories/epargne.achat = {montant, jour})
@@ -96,7 +96,7 @@ function r2(){
  const tot=C.reduce((a,c)=>a+mt(c),0),Z=[...C].sort((a,b)=>mt(b)-mt(a)),co=c=>COL[C.indexOf(c)%COL.length];
  const ok=sal!=null,epg=C.find(c=>c.id==='epargne'),rv=ok?arr(sal-(epg?mt(epg):0)-sorti()+payeC('epargne')):null;$('elab').textContent=ok?'Il me reste':'Réparti ce mois-ci';
  $('etot').textContent=eur(ok?rv:tot);$('esub').textContent=ok?`${eur(tot)} répartis sur ${eur(sal)} de salaire`:'Ajoute ton salaire pour voir ce qui reste.';
- const so=totalR();if(so!=null){$('elab').textContent='Il me reste';$('etot').textContent=eur(so);$('esub').textContent=ok?`Salaire du mois : ${eur(sal)}`:''}const vieux=key(cur)<key(now)&&so==null,bb=B[key(cur)];if(vieux){$('elab').textContent=bb?'Dépensé en '+nM(cur):maj(nM(cur))+' est passé';$('etot').textContent=bb?eur(somme(bb)):'–';$('esub').textContent=bb?'':'Je n\'ai pas de chiffres pour ce mois.'}if(document.activeElement!==$('solde'))$('solde').value=so==null?'':so.toFixed(2).replace('.',',');
+ const so=totalR();if(so!=null){$('elab').textContent='Il me reste';$('etot').textContent=eur(so);$('esub').textContent=ok?`Salaire du mois : ${eur(sal)}`:''}const vieux=key(cur)<key(now)&&so==null,bb=bil(key(cur));if(vieux){$('elab').textContent=bb?'Dépensé en '+nM(cur):maj(nM(cur))+' est passé';$('etot').textContent=bb?eur(somme(bb)):'–';$('esub').textContent=bb?'':'Je n\'ai pas de chiffres pour ce mois.'}if(document.activeElement!==$('solde'))$('solde').value=so==null?'':so.toFixed(2).replace('.',',');
  const fut=key(cur)>key(now),lo=C.find(c=>c.id==='loyer'),ea=C.find(c=>c.id==='epargne');
  if(ok&&!vieux)$('esub').textContent='';
  {const sr=so??rv,g=sr!=null&&!vieux?arr(Math.max(0,(lo?Math.max(0,resteC(lo)):0)+(ea?.res?.[key(cur)]||0))):0,rp=payeC('reserve'),cc=sr==null?0:arr((so!=null?so-Math.max(0,(lo?.reserve?.[key(cur)]||0)-rp):rv+rp)-C.filter(c=>c.id!=='epargne').reduce((a,c)=>a+resteC(c),0));$('ekey').textContent=g?`${eur(g)} réservés`:'';
@@ -134,12 +134,20 @@ const POS=[['courses','Courses'],['restos','Restos et Uber Eats'],['vetements','
 // le mois est toujours nomme : « En février » plutot que « Mois prochain »
 const enM=()=>'En '+nM(mois(cur,1));
 const somme=b=>POS.reduce((a,[k])=>a+(b[k]||0),0),maj=s=>s[0].toUpperCase()+s.slice(1),nM=m=>m.toLocaleDateString('fr-FR',{month:'long'});
-const prov=()=>{const v=c=>(Y||[]).filter(y=>y.cat===c&&y.paye&&y.mois===key(cur)).reduce((a,y)=>a+y.montant,0);return{courses:v('courses'),restos:v('plaisir'),vetements:0,soin:P?soinDep():0,autres:(Y||[]).filter(y=>y.paye&&y.mois===key(cur)&&!['courses','plaisir'].includes(y.cat)).reduce((a,y)=>a+y.montant,0)}};
-const bilan=()=>B[key(cur)]||prov();
-function carteB(){$('gob').hidden=key(cur)>key(now);const n=somme(bilan()),av=B[key(mois(cur,-1))],o=av?somme(av):0,x=Math.max(n,o,1);$('gbt').textContent='Dépensé par mois';const M=[-2,-1,0].map(k=>mois(cur,k)).map(m=>[m,key(m)===key(cur)?n:B[key(m)]?somme(B[key(m)]):0]).filter(q=>q[1]>0),mx=Math.max(...M.map(q=>q[1]),1);$('gb').innerHTML=M.map(([m,v])=>`<span class="${key(m)===key(cur)?'on':''}"><b>${Math.round(v).toLocaleString('fr-FR')} €</b><i style="height:${v/mx*110}px"></i>${m.toLocaleDateString('fr-FR',{month:'short'})}</span>`).join('')}
-function ouvreB(){const b=bilan(),pm=mois(cur,-1),a=B[key(pm)],n=somme(b),o=a?somme(a):0,x=Math.max(...POS.flatMap(([k])=>[b[k]||0,a?.[k]||0]),1),rp=(P||[]).filter(p=>T[key(cur)+'_'+p.id]?.s==='reporte'),rt=rp.reduce((s,p)=>s+cost(p),0);
- const titre=!B[key(cur)]?`${maj(nM(cur))} est à compléter`:!a?`${eur(n)} dépensés en ${nM(cur)}`:n<=o?`${eur(o-n)} de moins qu'en ${nM(pm)}`:`${eur(n-o)} de plus qu'en ${nM(pm)}`;
- $('bil').innerHTML=`<div class="bh"><div class="w"><div class="tt"><b>Bilan ${de(cur)}</b><button data-b="fermer">Fermer</button></div><h2>${titre}</h2><p>${b.au?`Chiffres Revolut au ${esc(b.au.split('-').reverse().slice(0,2).join('/'))}, le mois n'est pas fini.`:B[key(cur)]?'Chiffres Revolut du mois.':'Pour l\'instant, seulement ce que tu as noté dans la page.'}</p></div></div><div class="w"><div class="b3"><div><b>${eur(n)}</b><span>dépensés</span></div><div><b>${b.epargne!=null?eur(b.epargne):'?'}</b><span>mis de côté</span></div>${rp.length?`<div><b>${eur(rt)}</b><span>reportés, ${rp.length} produit${rp.length>1?'s':''}</span></div>`:''}</div>`+
+// Bilan d'un mois = totaux recopiés de Revolut (B, à la date « au ») + ce qui a été noté depuis. Sans totaux : seulement ce qui est noté
+function bil(k){const b=B[k],ap=b?.au,r={courses:0,restos:0,vetements:0,soin:0,autres:0},apres=(d,i)=>!b||!!ap&&!!d&&(d>ap||d===ap&&!!b.vus&&!b.vus.includes(i));let nb=0;
+ const met=(c,x)=>{r[c]+=x;nb++};
+ for(const y of Y||[])if(y.paye&&y.mois===k&&y.cat!=='epargne'&&apres(y.le||y.date,y.id))met({courses:'courses',plaisir:'restos'}[y.cat]||'autres',y.montant);
+ if(!b&&hors[k])met('soin',hors[k]);
+ for(const[i,t]of Object.entries(T))if(t.mois===k&&(t.s==='achete'||t.s==='remplace')&&(b||!t.deja)&&apres(t.date,i)){const p=(P||[]).find(p=>p.id===t.pid);met('soin',t.prix??(t.s==='achete'&&p?cost(p):0))}
+ const e=C?.find(c=>c.id==='epargne'),v=e?.verse?.[k]?.m,w=e?.envois?.[k]?.m;
+ if(!b&&!nb&&k!==key(now))return null;const plus=arr(somme(r));for(const[q]of POS)r[q]=arr(r[q]+(b?.[q]||0));
+ return{...r,epargne:b?b.epargne:v==null&&w==null?null:arr((v||0)+(w||0)),au:ap,plus}}
+const bilan=()=>bil(key(cur))||{};
+function carteB(){$('gob').hidden=key(cur)>key(now);const n=somme(bilan()),av=bil(key(mois(cur,-1))),o=av?somme(av):0,x=Math.max(n,o,1);$('gbt').textContent='Dépensé par mois';const M=[-2,-1,0].map(k=>mois(cur,k)).map(m=>[m,key(m)===key(cur)?n:somme(bil(key(m))||{})]).filter(q=>q[1]>0),mx=Math.max(...M.map(q=>q[1]),1);$('gb').innerHTML=M.map(([m,v])=>`<span class="${key(m)===key(cur)?'on':''}"><b>${Math.round(v).toLocaleString('fr-FR')} €</b><i style="height:${v/mx*110}px"></i>${m.toLocaleDateString('fr-FR',{month:'short'})}</span>`).join('')}
+function ouvreB(){const b=bilan(),pm=mois(cur,-1),a=bil(key(pm)),n=somme(b),o=a?somme(a):0,x=Math.max(...POS.flatMap(([k])=>[b[k]||0,a?.[k]||0]),1),rp=(P||[]).filter(p=>T[key(cur)+'_'+p.id]?.s==='reporte'),rt=rp.reduce((s,p)=>s+cost(p),0);
+ const titre=!n?`Rien de noté en ${nM(cur)}`:!a?`${eur(n)} dépensés en ${nM(cur)}`:n<=o?`${eur(o-n)} de moins qu'en ${nM(pm)}`:`${eur(n-o)} de plus qu'en ${nM(pm)}`;
+ $('bil').innerHTML=`<div class="bh"><div class="w"><div class="tt"><b>Bilan ${de(cur)}</b><button data-b="fermer">Fermer</button></div><h2>${titre}</h2><p>${b.au?`Revolut au ${jm(b.au)}${b.plus?`, plus ${eur(b.plus)} notés depuis`:', rien de noté depuis'}.`:B[key(cur)]?'Chiffres Revolut du mois.':"Calculé avec ce que tu as noté dans l'app."}</p></div></div><div class="w"><div class="b3"><div><b>${eur(n)}</b><span>dépensés</span></div><div><b>${b.epargne!=null?eur(b.epargne):'?'}</b><span>mis de côté</span></div>${rp.length?`<div><b>${eur(rt)}</b><span>reportés, ${rp.length} produit${rp.length>1?'s':''}</span></div>`:''}</div>`+
  POS.map(([k,l],i)=>{const v=b[k]||0,w=a?.[k]||0,d=v-w;return `<div class="bl"><p><span>${l}</span>${a?`<em class="${d<=0?'dn':'up'}">${Math.abs(d)<.005?'pareil':(d<0?'− ':'+ ')+eur(Math.abs(d))}</em>`:''}</p><div><span>${maj(nM(cur))}</span><i class="n" style="width:${v/x*52}%;animation-delay:${i*90}ms"></i><b>${eur(v)}</b></div>${a?`<div><span>${maj(nM(pm))}</span><i class="o" style="width:${w/x*52}%;animation-delay:${i*90+60}ms"></i><b>${eur(w)}</b></div>`:''}</div>`}).join('')+
  (rp.length?`<h2 style="margin-top:30px">Reportés au mois suivant</h2><div class="bp">${rp.filter(pic).map(p=>`<img src="${pic(p)}" alt="${esc(p.nom)}">`).join('')}</div>`:'')+`<div class="act" style="margin-top:26px"><button data-b="edit">${B[key(cur)]?'Modifier les chiffres':'Compléter les chiffres'}</button></div></div>`;if(!$('bil').open)$('bil').showModal();$('bil').scrollTop=0}
 function render(){
@@ -197,7 +205,7 @@ function choix(s){if(occ||!tri||tri.i>=tri.q.length)return;const{p,b}=tri.q[tri.
  setTimeout(()=>{occ=false;if(tri){tri.i++;dessine()}},280)}
 $('gob').onclick=ouvreB;
 $('bil').onclick=e=>{const b=e.target.dataset.b;if(b==='fermer')$('bil').close();if(b==='edit'){const v=bilan();$('fbt').textContent='Chiffres '+de(cur);for(const k of[...POS.map(x=>x[0]),'epargne'])$('b-'+k).value=v[k]?String(Math.round(v[k]*100)/100).replace('.',','):'';$('db').showModal()}};
-$('fb').onsubmit=async e=>{e.preventDefault();const d={};for(const k of[...POS.map(x=>x[0]),'epargne'])d[k]=num($('b-'+k).value)??(k==='epargne'?null:0);if(key(cur)===key(now))d.au=day(new Date());if(await save(()=>db.doc('bilans/'+key(cur)).set(d))){$('db').close();B={...B,[key(cur)]:d};ouvreB()}};
+$('fb').onsubmit=async e=>{e.preventDefault();const d={};for(const k of[...POS.map(x=>x[0]),'epargne'])d[k]=num($('b-'+k).value)??(k==='epargne'?null:0);if(key(cur)===key(now)){d.au=day(new Date());d.vus=[...Y.filter(y=>y.paye&&(y.le||y.date)===d.au).map(y=>y.id),...Object.keys(T).filter(i=>T[i].date===d.au)]}if(await save(()=>db.doc('bilans/'+key(cur)).set(d))){$('db').close();B={...B,[key(cur)]:d};ouvreB()}};
 $('tri').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(!t||occ)return;if(t==='fermer')return $('tri').close();if(t==='liste')return $('tri').close();
  if(t==='retour'){if(!tri.i)return;tri.i--;delete tri.c[tri.q[tri.i].p.id];return dessine()}choix(t)};
 $('tri').onclose=()=>{tri=null;$('tri').innerHTML='';render()};
@@ -266,7 +274,7 @@ $('c-del').onclick=async()=>{if($('c-del').textContent==='Supprimer')return $('c
 function openY(y,cat){ey=y;$('fy').reset();$('yt').textContent=y?'Modifier':'Nouveau paiement';$('y-cat').innerHTML=(C||[]).filter(c=>c.id!=='soin').map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join('')+'<option value="reserve">Réserve loyer</option>';$('y-cat').value=y?.cat||cat||'plaisir';if(!y&&!cat)$('y-paye').checked=true;$('y-nom').value=y?.nom||'';$('y-montant').value=fr(y?.montant);$('y-date').value=y?.date||'';$('y-rep').value=y?.rep||0;if(y||cat)$('y-paye').checked=!!y?.paye;$('y-del').hidden=!y;$('y-del').textContent='Supprimer';$('dy').showModal()}
 
 // payer un paiement qui revient crée le suivant ; décocher l'enlève
-async function pay(y,on){const{id,...d}=y;d.paye=on;if(on){if(d.mois<key(now))d.mois=key(now);if(d.rep&&d.date&&!d.suivant){const n=plus(d.date,d.rep);d.suivant='p'+Date.now();await db.doc('paiements/'+d.suivant).set({nom:d.nom,montant:d.montant,cat:d.cat,rep:d.rep,date:n,mois:n.slice(0,7),paye:false})}}
+async function pay(y,on){const{id,...d}=y;d.paye=on;delete d.le;if(on){if(Y.some(x=>x.id===id&&!x.paye)&&d.date&&d.date<day(new Date()))d.le=day(new Date());if(d.mois<key(now))d.mois=key(now);if(d.rep&&d.date&&!d.suivant){const n=plus(d.date,d.rep);d.suivant='p'+Date.now();await db.doc('paiements/'+d.suivant).set({nom:d.nom,montant:d.montant,cat:d.cat,rep:d.rep,date:n,mois:n.slice(0,7),paye:false})}}
  else if(d.suivant){const s=Y.find(q=>q.id===d.suivant);if(s&&!s.paye)await db.doc('paiements/'+s.id).delete();delete d.suivant}
  await db.doc('paiements/'+id).set(d)}
 $('bud').onchange=e=>{if(e.target.id==='e-p'){const t=e.target.value.trim(),n=num(t);if(t&&n==null)return toast('Écris un montant, par exemple 100');e.target.blur();return save(()=>db.doc('categories/'+bu).update({plus:n||0}))}if(/^e-[eanc]$/.test(e.target.id)){const t=e.target.value.trim(),n=num(t),c=C.find(c=>c.id===bu),a={e:0,a:0,...(c.avoir||{})};if(t&&n==null)return toast('Écris un montant, par exemple 25');{const k=e.target.id.slice(2);a[k]=n||0;if(k==='a')a.m=day(new Date());if(k==='n'){delete a.m;delete a.est}}e.target.blur();return save(()=>db.doc('categories/'+c.id).update({avoir:a}))}if(e.target.id==='e-res'){const t=e.target.value.trim(),n=num(t),c=C.find(c=>c.id===bu),x={...(c.res||{})};if(t&&n==null)return toast('Écris un montant, par exemple 25');if(n)x[key(cur)]=n;else delete x[key(cur)];e.target.blur();return save(()=>db.doc('categories/'+c.id).update({res:x}))}const i=e.target.dataset.p;if(i)save(()=>pay(Y.find(y=>y.id===i),e.target.checked))};
@@ -278,7 +286,7 @@ $('fy').onsubmit=async e=>{e.preventDefault();const m=num($('y-montant').value),
  if(await save(async()=>{if(on!==y.paye)await pay(y,on);else{const{id,...d}=y;await db.doc('paiements/'+id).set(d)}}))$('dy').close()};
 $('y-del').onclick=async()=>{if($('y-del').textContent==='Supprimer')return $('y-del').textContent='Oui, supprimer';if(await save(()=>db.doc('paiements/'+ey.id).delete()))$('dy').close()};
 // les deux questions des rappels. Chaque réponse change tout d'un coup ou rien, et peut être annulée
-const DQ=$('dq'),pose=(t,champ,info,oui,non)=>{DQ.innerHTML=`<form><h2>${t}</h2>${champ?`<label for="q-n">${champ}<input id="q-n" inputmode="decimal" autocomplete="off"></label>`:''}${info?`<p class="info">${info}</p>`:''}<div class="act"><button class="main">Oui</button><button type="button">Non</button></div></form>`;const f=DQ.firstChild;f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.main');b.disabled=true;await oui($('q-n')?.value.trim());b.disabled=false};f.querySelector('[type=button]').onclick=non;if(!DQ.open)DQ.showModal();DQ.focus()};
+const DQ=$('dq'),pose=(t,champ,info,oui,non,[bo,bn]=['Oui','Non'])=>{DQ.innerHTML=`<form><h2>${t}</h2>${champ?`<label for="q-n">${champ}<input id="q-n" inputmode="decimal" autocomplete="off"></label>`:''}${info?`<p class="info">${info}</p>`:''}<div class="act"><button class="main">${bo}</button><button type="button">${bn}</button></div></form>`;const f=DQ.firstChild;f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.main');b.disabled=true;await oui($('q-n')?.value.trim());b.disabled=false};f.querySelector('[type=button]').onclick=non;if(!DQ.open)DQ.showModal();DQ.focus()};
 const applique=async(lot,msg)=>{const src={categories:i=>C.find(c=>c.id===i),bilans:i=>B[i],reglages:i=>i==='solde'?{mois:solde,base:sbase}:{mois:restes}};
  const avant=lot.map(([c,d])=>{const[k,i]=c.split('/'),o=src[k](i);return[c,JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(d).map(x=>[x,o[x]??(x==='envois'||x==='verse'?{}:null)]))))]});
  if(await save(()=>db.lot(lot))){DQ.close();toast(msg,'Annuler',()=>save(()=>db.lot(avant)))}};
@@ -291,17 +299,17 @@ function demandeE(){const e=C.find(c=>c.id==='epargne'),k=key(cur),q=aEnv();if(!
    if(p<1){const so=L.find(c=>c.id==='soin');if(so)Object.assign(env,{s:arr(resteC(so)*p),b:soinDep()});lot.push(['reglages/restes',{mois:{...restes,[k]:{...restes[k],...Object.fromEntries(L.filter(c=>c.id!=='soin').map(c=>[c.id,{n:arr(resteC(c)*p),base:payeC(c.id)}]))}}}])}}
   await applique(lot,`${eur(n)} ajoutés à ton épargne`)},()=>nonE(e,k));if(q)$('q-n').value=q.v.toFixed(2).replace('.',',')}
 const nonE=(e,k)=>applique([['categories/epargne',{envois:{...e.envois,[k]:{m:0}}}]],"C'est noté, rien ce mois-ci");
-// versement du début de mois. Le reste du mois n'est pas touché : l'épargne prise sur le salaire en est déjà retirée
-function demandeV(){const e=C.find(c=>c.id==='epargne'),k=key(now),a=e?.avoir;if(!a||!aVerser(e))return toast("C'est déjà noté");
- pose(`Ton épargne ${de(now)} est bien versée ?`,'Combien (€)',"Si oui, ce montant s'ajoute à tes espèces.",async t=>{const n=num(t);if(!n)return toast('Écris un montant, par exemple 25');
-  const lot=[['categories/epargne',{verse:{...e.verse,[k]:{m:n}},avoir:{...a,e:arr((a.e||0)+n)}}]];if(B[k])lot.push(['bilans/'+k,{epargne:arr((B[k].epargne||0)+n)}]);
-  await applique(lot,`${eur(n)} ajoutés à ton épargne`)},()=>{DQ.close();toast("Pas de souci. La question reste dans l'Épargne.")});$('q-n').value=prevE(e,k).toFixed(2).replace('.',',')}
+// versement du mois, ajouté tout seul le 2 par la base. La réponse remplace le montant, sans s'y additionner. « Non » le retire (non = jour de la réponse, pour la relance)
+function demandeV(){const e=C.find(c=>c.id==='epargne'),k=key(cur),v=e?.verse?.[k],a=e?.avoir;if(!a||!v?.auto)return toast("Ton épargne s'ajoute toute seule le 2");
+ const pose2=(d,msg)=>{const x=arr(d.m-v.m),lot=[['categories/epargne',{verse:{...e.verse,[k]:{auto:true,...d}},avoir:{...a,e:arr((a.e||0)+x)}}]];if(B[k])lot.push(['bilans/'+k,{epargne:arr((B[k].epargne||0)+x)}]);return applique(lot,msg)};
+ pose(v.ok?`Épargne versée en ${nM(cur)}`:`Ton épargne ${de(cur)} est bien versée ?`,'Combien (€)',v.non?"Si oui, ce montant s'ajoute à tes espèces.":'Ce montant est déjà compté dans tes espèces. Change-le si besoin.',async t=>{const n=num(t);if(n==null||!n&&!v.ok)return toast('Écris un montant, par exemple 25');await pose2({m:n,ok:true},v.ok?'Montant corrigé':"C'est noté")},
+  ()=>v.ok?DQ.close():pose2({m:0,non:day(new Date())},k===key(now)?'Montant retiré. Je te redemande dans 2 jours.':'Montant retiré'),v.ok?['Enregistrer','Annuler']:undefined);$('q-n').value=(v.non?prevE(e,k):v.m).toFixed(2).replace('.',',')}
 // « oui » : le montant passe des espèces aux actions. Le nombre d'actions est estimé au dernier cours connu (est), à recaler avec le vrai
 function demandeA(){const e=C.find(c=>c.id==='epargne'),q=e?.achat,m=moisA(q),a=e?.avoir;if(!m||!a)return toast("C'est déjà noté");const x=q.montant;
  pose(`Ton achat de ${eur(x)} est bien passé ?`,'',`Si oui, ${eur(x)} passent de tes espèces à tes actions.`,async()=>{const v=avo(e),c=v.j&&bo.jours[v.j],d={...a,e:arr((a.e||0)-x),c:arr((a.c||0)+x),a:arr(v.a+x)};if(a.n&&c)Object.assign(d,{n:Math.round((a.n+x/c)*1e6)/1e6,est:true});
-  await applique([['categories/epargne',{achat:{...q,dernier:key(m)},avoir:d}]],`${eur(x)} ajoutés à tes actions`)},()=>{DQ.close();toast("Regarde pourquoi dans l'appli où tu achètes. La question reste dans l'Épargne.")})}
+  await applique([['categories/epargne',{achat:{...q,dernier:key(m),non:null},avoir:d}]],`${eur(x)} ajoutés à tes actions`)},()=>applique([['categories/epargne',{achat:{...q,non:day(new Date())}}]],"C'est noté. Je te redemande dans 2 jours."))}
 // ouverture depuis un rappel : ./?q=envoi ou ./?q=achat. Jusqu'au 5, la fin de mois concerne encore le mois d'avant
-{const q=new URLSearchParams(location.search).get('q');if(['envoi','achat','verse'].includes(q)){const i=setInterval(()=>{if(!C||!Y||!P)return;clearInterval(i);setTimeout(()=>{history.replaceState(null,'',location.pathname);if(q==='envoi'){cur=mois(now,now.getDate()<=5?-1:0);render();demandeE()}else q==='verse'?demandeV():demandeA()},200)},150)}}
+{const q=new URLSearchParams(location.search).get('q');if(['envoi','achat','verse'].includes(q)){const i=setInterval(()=>{if(!C||!Y||!P)return;clearInterval(i);setTimeout(()=>{history.replaceState(null,'',location.pathname);if(q==='envoi'){cur=mois(now,now.getDate()<=5?-1:0);render();demandeE()}else if(q==='verse'){cur=mois(now,0);render();demandeV()}else demandeA()},200)},150)}}
 $('salaire').onchange=()=>{const t=$('salaire').value.trim(),n=num(t);if(t&&n==null)return render();save(()=>db.doc('reglages/salaire').set({montant:t?n:null}))};
 addEventListener('hashchange',()=>{view();render();scrollTo(0,0)});view();
 $('add').onclick=()=>openP(null);document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -311,6 +319,8 @@ $('reel').onchange=()=>{const n=num($('reel').value);if(n==null)return render();
 $('solde').onchange=()=>{const t=$('solde').value.trim(),n=num(t),m={...solde},b={...sbase};if(t&&n==null)return render();if(t){m[key(cur)]=n;b[key(cur)]=sorti()}else{delete m[key(cur)];delete b[key(cur)]}save(()=>db.doc('reglages/solde').set({mois:m,base:b}))};
 $('budget').onchange=()=>{const n=num($('budget').value);if(n==null)return render();save(()=>db.doc('reglages/soin').set({budget:n}))};
 $('chips').onclick=e=>{const f=e.target.dataset.f;if(f){flt=f;render()}};$('adj').onclick=()=>$('da').showModal();$('dep').onclick=()=>openY(null);
+// app restée ouverte depuis la veille : on repart sur le bon jour
+{const f=()=>{if(!document.hidden&&day(new Date())!==day(now)&&!document.querySelector('dialog[open]'))location.reload()};document.addEventListener('visibilitychange',f);setInterval(f,6e5)}
 render();
 (async()=>{const err=()=>{if(!P||!C||!Y)$('esub').textContent=$('sub').textContent="Tes chiffres ne se chargent pas. Vérifie ta connexion internet."};
  try{({db,assets}=await window.BASE);setTimeout(err,10000);window.surPhoto=()=>render();
