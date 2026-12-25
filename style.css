@@ -189,3 +189,10 @@ body.ferme>:not(#porte){display:none!important}
 .rq{align-self:flex-start;margin-top:16px;padding-inline:20px}
 .rap{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.rap h2{font-size:18px;margin:0 0 4px}.rap .act{margin-top:12px}.rap .chk{margin-top:14px;min-height:44px}
 #dq{outline:0}
+/* premier chargement : une pousse, puis un message seulement si ça coince */
+#att{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+body.att>:not(#att):not(#porte):not(#essai){display:none!important}body.att #att{display:flex}
+#att svg{fill:none;stroke-linecap:round;overflow:visible}#att .so,#att .ti{stroke:var(--acc);stroke-width:4}#att .ti{stroke-dasharray:1;animation:tige .7s ease-out backwards}
+#att .fg,#att .fd{transform-box:fill-box}#att .fg{fill:var(--moyen);transform-origin:100% 100%;animation:feuille .5s .45s backwards cubic-bezier(.2,.9,.3,1.2),vent 2.4s 1.2s infinite ease-in-out}#att .fd{fill:var(--acc);transform-origin:0 100%;animation:feuille .5s .65s backwards cubic-bezier(.2,.9,.3,1.2),vent 2.4s 1.4s infinite ease-in-out reverse}
+@keyframes vent{50%{transform:rotate(7deg)}}
+#att p{max-width:300px;font-size:17px}#att .cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#att button{padding-inline:28px}

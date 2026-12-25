@@ -18,7 +18,9 @@ const fabrique=m=>({
  collection:n=>({onSnapshot:cb=>abonne({col:n,cb})})});
 
 // au premier affichage, le carrousel commence à la première carte
-const debut=()=>setTimeout(()=>el('defi').scrollLeft=0,60);
+const debut=()=>{if(document.body.classList.contains('att')){document.body.classList.remove('att');setTimeout(()=>el('defi').scrollLeft=0,60)}};
+// au tout premier chargement seulement : un message et un bouton si rien n'arrive
+const coince=()=>{const t=el('att-t');t.className='';t.textContent=navigator.onLine?"Tes chiffres n'arrivent pas. Réessaie dans un instant.":'Pas de connexion internet. Tes chiffres arriveront dès son retour.';el('att-b').hidden=false};
 window.PHOTO=()=>'';
 let ouvre;window.BASE=new Promise(r=>ouvre=r);
 
@@ -44,6 +46,9 @@ if(!url){
   delete:async c=>{verif(await sb.from(T).delete().match(coupe(c)))}});
 
  let uid=null,tour=0,canal=null,mt;
+ // une lecture remplacée par une plus récente ne compte pas
+ const fini=()=>{if(pret)debut()};
+ setTimeout(()=>{if(!pret)coince()},12000);el('att-b').onclick=()=>location.reload();
  async function charge(){
   const n=++tour,m=new Map();
   for(let i=0;;i+=1000){
@@ -55,7 +60,7 @@ if(!url){
   // demande toutes les photos d'un coup, pour qu'elles soient prêtes en changeant de mois
   for(const[c,d]of m)if(c.startsWith('produits/'))for(const x of[d,...d.alts||[]])window.PHOTO(x.asset||(x.img?'produits/'+x.img+'.jpg':''));
   previens()}
- const recharge=()=>{if(!uid)return;clearTimeout(mt);mt=setTimeout(()=>charge().catch(()=>{}),250)};
+ const recharge=()=>{if(!uid)return;clearTimeout(mt);mt=setTimeout(()=>charge().then(fini).catch(()=>{}),250)};
 
  // photos : dossier privé, liens valables 1 h, redemandés avant la fin
  const liens=new Map();let att=new Set(),pt;
@@ -71,7 +76,7 @@ if(!url){
  const porte=on=>{document.body.classList.toggle('ferme',on);el('porte').hidden=!on};
  async function entre(s){
   if(uid===s.user.id)return;uid=s.user.id;porte(false);
-  ouvre({db,assets});charge().then(debut).catch(()=>{});cartes().catch(()=>{});
+  ouvre({db,assets});charge().then(fini).catch(coince);cartes().catch(()=>{});
   // l'adresse d'envoi peut changer : on la remet à jour à chaque ouverture
   inscrit().then(s=>s&&abonner()).catch(()=>{});
   canal=sb.channel('documents').on('postgres_changes',{event:'*',schema:'public',table:T},recharge).subscribe(e=>{if(e==='SUBSCRIBED')recharge()})}
