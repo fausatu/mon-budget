@@ -187,5 +187,5 @@ body.ferme>:not(#porte){display:none!important}
 @keyframes tige{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes feuille{from{transform:scale(0)}}@keyframes nom{from{opacity:0}}
 /* rappels */
 .rq{align-self:flex-start;margin-top:16px;padding-inline:20px}
-.rap{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.rap h2{font-size:18px;margin:0 0 4px}.rap .act{margin-top:12px}
+.rap{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.rap h2{font-size:18px;margin:0 0 4px}.rap .act{margin-top:12px}.rap .chk{margin-top:14px;min-height:44px}
 #dq{outline:0}

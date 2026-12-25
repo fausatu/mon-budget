@@ -22,8 +22,8 @@ create policy "seulement ses appareils" on public.abonnements for all to authent
 -- Quoi envoyer et quand (jour du mois et heure de Paris ; 30 = dernier jour en février). Lisible par la fonction d'envoi seulement.
 create table public.rappels (
   id text primary key,
-  jour int check (jour between 1 and 31), -- vide : voir rappels_dus
-  heure int not null check (heure between 0 and 20),
+  jour int check (jour between 1 and 31), -- vide : tous les jours, ou relance (voir rappels_dus)
+  heure int not null check (heure between 0 and 21),
   titre text not null,
   texte text not null,
   lien text not null default './',
@@ -49,6 +49,7 @@ revoke all on schema prive from public;
 
 -- Les rappels à envoyer maintenant (heure de Paris). Un envoi raté est réessayé pendant 3 h.
 -- Une question déjà répondue n'est pas envoyée. Après un « non », la « -relance » part tous les 2 jours, jusqu'au « oui » ou à la fin du mois.
+-- Un rappel coupé dans l'app vaut false dans reglages/rappels.
 create function public.rappels_dus(p_maintenant timestamp default now() at time zone 'Europe/Paris') returns setof public.rappels
 language sql stable set search_path = '' as $$
   with d as (select to_char(p_maintenant, 'YYYY-MM') k, p_maintenant::date j),
@@ -59,7 +60,9 @@ language sql stable set search_path = '' as $$
   select r.* from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '')
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
     and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
+    and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>r.id = 'false')
     and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
+      when r.jour is null then true
       else q.non is null and least(r.jour, extract(day from date_trunc('month', p_maintenant) + interval '1 month - 1 day')) = extract(day from p_maintenant) end
 $$;
 revoke execute on function public.rappels_dus(timestamp) from public, anon, authenticated;
