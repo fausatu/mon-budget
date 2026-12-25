@@ -56,12 +56,22 @@ language sql stable set search_path = '' as $$
   e as (select donnees->'verse'->d.k v, donnees->'achat' a from d, public.documents where collection = 'categories' and id = 'epargne' limit 1),
   -- par question : répondu « oui » ce mois-ci, et jour du dernier « non » de ce mois-ci
   q as (select 'verse' id, coalesce(v ? 'ok', false) oui, (v->>'non')::date non from e
-        union all select 'achat', coalesce(a->>'dernier' >= d.k, false), case when a->>'non' like d.k || '%' then (a->>'non')::date end from e, d)
-  select r.* from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '')
+        union all select 'achat', coalesce(a->>'dernier' >= d.k, false), case when a->>'non' like d.k || '%' then (a->>'non')::date end from e, d),
+  y as (select donnees->>'nom' nom, donnees->>'note' note, donnees ? 'resilier' resilier, coalesce(donnees->'rappels', '[]') ? d.j::text du_jour,
+          nullif(donnees->>'date', '')::date le, coalesce((donnees->>'rep')::int, 0) rep, d.j + 1 demain
+        from d, public.documents where collection = 'paiements' and not coalesce((donnees->>'paye')::boolean, false)),
+  z as (select *, ((extract(year from demain) - extract(year from le)) * 12 + extract(month from demain) - extract(month from le))::int n from y),
+  -- « paiement » : prévus demain, répétitions comprises. « paiement-note » : jours choisis dans « rappels », avec le texte « note »
+  p as (select 'paiement' id, string_agg(distinct nom, ', ') texte, bool_or(resilier) resilier from z
+          where le = demain or rep > 0 and n > 0 and n % rep = 0 and (le + make_interval(months => n))::date = demain
+        union all select 'paiement-note', string_agg(coalesce(note, nom), E'\n'), bool_or(resilier) from z where du_jour)
+  select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier
+  from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
     and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
-    and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>r.id = 'false')
+    and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>replace(r.id, '-note', '') = 'false')
     and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
+      when r.id like 'paiement%' then p.texte is not null
       when r.jour is null then true
       else q.non is null and least(r.jour, extract(day from date_trunc('month', p_maintenant) + interval '1 month - 1 day')) = extract(day from p_maintenant) end
 $$;
