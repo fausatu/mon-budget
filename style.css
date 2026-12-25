@@ -185,3 +185,7 @@ body.ferme>:not(#porte){display:none!important}
 .pousse .pla text{animation:nom .4s ease-out both;animation-delay:calc(.55s + var(--i)*.18s)}
 .pousse .bo path{animation:feuille .4s ease-out both;animation-delay:calc(var(--d) - .15s)}
 @keyframes tige{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes feuille{from{transform:scale(0)}}@keyframes nom{from{opacity:0}}
+/* rappels */
+.rq{align-self:flex-start;margin-top:16px;padding-inline:20px}
+.rap{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.rap h2{font-size:18px;margin:0 0 4px}.rap .act{margin-top:12px}
+#dq{outline:0}

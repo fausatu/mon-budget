@@ -8,6 +8,8 @@ const envoie=a=>a.cb(a.col?{docs:[...docs.keys()].filter(c=>c.startsWith(a.col+'
 const previens=c=>{for(const a of abonnes)if(!c||a.doc===c||a.col&&c.startsWith(a.col+'/'))envoie(a)};
 const abonne=a=>{abonnes.add(a);if(pret)queueMicrotask(()=>abonnes.has(a)&&envoie(a));return()=>abonnes.delete(a)};
 const fabrique=m=>({
+ // plusieurs documents d'un coup : tout passe, ou rien
+ lot:async l=>{l=copie(l);await m.lot(l);for(const[c,d]of l)docs.set(c,{...docs.get(c),...d});for(const[c]of l)previens(c)},
  doc:c=>({
   onSnapshot:cb=>abonne({doc:c,cb}),
   set:async d=>{d=copie(d);await m.set(c,d);docs.set(c,d);previens(c)},
@@ -27,7 +29,7 @@ if(!url){
  docs=new Map(Object.entries(d||window.EXEMPLE()));pret=true;
  const garde=()=>setTimeout(()=>{try{localStorage.setItem(CLE,JSON.stringify(Object.fromEntries(docs)))}catch{}});
  const photos={};window.PHOTO=c=>photos[c]||(String(c).startsWith('data:')?c:'');
- ouvre({db:fabrique({set:garde,update:garde,delete:garde}),assets:{upload:f=>new Promise((ok,ko)=>{const l=new FileReader();l.onload=()=>ok({id:l.result});l.onerror=ko;l.readAsDataURL(f)})}});debut();
+ ouvre({db:fabrique({lot:garde,set:garde,update:garde,delete:garde}),assets:{upload:f=>new Promise((ok,ko)=>{const l=new FileReader();l.onload=()=>ok({id:l.result});l.onerror=ko;l.readAsDataURL(f)})}});debut();
 }else{
  // ---- vraie base ----
  const sb=window.supabase.createClient(url,cle,{auth:{storageKey:'mon-budget-connexion',detectSessionInUrl:false}});
@@ -36,6 +38,7 @@ if(!url){
  const T='documents';
  // une écriture qui ne touche aucune ligne est un échec, pas un succès
  const db=fabrique({
+  lot:async l=>{verif(await sb.rpc('modifier_documents',{p_lot:l.map(([c,ajout])=>({...coupe(c),ajout}))}))},
   set:async(c,donnees)=>{verif(await sb.from(T).upsert({...coupe(c),donnees},{onConflict:'proprietaire,collection,id'}))},
   update:async(c,ajout)=>{if(!verif(await sb.rpc('modifier_document',{p_collection:coupe(c).collection,p_id:coupe(c).id,p_ajout:ajout})))throw Error('absent')},
   delete:async c=>{verif(await sb.from(T).delete().match(coupe(c)))}});
@@ -69,6 +72,8 @@ if(!url){
  async function entre(s){
   if(uid===s.user.id)return;uid=s.user.id;porte(false);
   ouvre({db,assets});charge().then(debut).catch(()=>{});cartes().catch(()=>{});
+  // l'adresse d'envoi peut changer : on la remet à jour à chaque ouverture
+  inscrit().then(s=>s&&abonner()).catch(()=>{});
   canal=sb.channel('documents').on('postgres_changes',{event:'*',schema:'public',table:T},recharge).subscribe(e=>{if(e==='SUBSCRIBED')recharge()})}
  // rien ne reste à l'écran après une déconnexion : on repart de zéro
  sb.auth.onAuthStateChange((e,s)=>{if(s)setTimeout(()=>entre(s));else if(uid)location.reload();else porte(true)});
@@ -77,14 +82,32 @@ if(!url){
   const{error}=await sb.auth.signInWithPassword({email:el('po-m').value.trim(),password:el('po-p').value});
   el('po-ok').disabled=false;el('po-p').value='';
   if(error)el('po-e').textContent=error.status===400?'E-mail ou mot de passe incorrect.':'Connexion impossible. Vérifie ton internet et réessaie.'};
- const b=document.createElement('button');b.type='button';b.className='sortir';b.textContent='Me déconnecter';b.onclick=()=>sb.auth.signOut({scope:'local'});
+ const b=document.createElement('button');b.type='button';b.className='sortir';b.textContent='Me déconnecter';b.onclick=async()=>{await arrete().catch(()=>{});sb.auth.signOut({scope:'local'})};
  // images : « carte-xxx.jpg » va dans les cartes, le reste dans les produits
  const im=document.createElement('label');im.className='importe';im.innerHTML='<span>Ajouter mes images</span><input type="file" accept="image/*" multiple>';
  im.lastChild.onchange=async e=>{const l=[...e.target.files],t=im.firstChild;let ok=0;if(!l.length||!uid)return;
   for(const f of l){const n=f.name.toLowerCase(),c=n.startsWith('carte-')?'cartes/'+n.slice(6):'produits/'+n;t.textContent=`Envoi ${ok+1} sur ${l.length}`;
    const{error}=await sb.storage.from(BP).upload(uid+'/'+c,f,{contentType:f.type});if(!error||String(error.statusCode)==='409'||/exists/i.test(error.message))ok++}
   if(ok===l.length)return location.reload();t.textContent=`${l.length-ok} image${l.length-ok>1?'s':''} pas envoyée${l.length-ok>1?'s':''}, réessaie`;e.target.value=''};
- el('da').append(im,b);
+ // rappels : l'appareil s'abonne, la base envoie même quand l'app est fermée
+ const ra=document.createElement('div');ra.className='rap';
+ const peut='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,octets=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
+ const inscrit=async()=>peut?(await(await navigator.serviceWorker.ready).pushManager.getSubscription()):null;
+ async function abonner(){const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:octets(window.CONFIG.rappels)}),k=s.toJSON();
+  verif(await sb.from('abonnements').upsert({endpoint:k.endpoint,p256dh:k.keys.p256dh,auth:k.keys.auth},{onConflict:'endpoint'}))}
+ async function arrete(){const s=await inscrit();if(!s)return;verif(await sb.from('abonnements').delete().eq('endpoint',s.endpoint));await s.unsubscribe()}
+ async function dessR(mot){
+  const on=peut&&Notification.permission==='granted'&&await inscrit().catch(()=>null);
+  const t=mot||(!peut?"Ouvre l'app depuis l'icône de ton écran d'accueil pour activer les rappels.":Notification.permission==='denied'?'Les notifications sont bloquées. Autorise-les dans les réglages de ton téléphone, à « Mon budget ».':on?'Activés sur cet appareil.':'Reçois une notification quand il y a quelque chose à faire.');
+  ra.innerHTML='<h2>Rappels</h2><p class="info" role="status"></p><div class="act"></div>';ra.children[1].textContent=t;
+  const bt=(n,f,c)=>{const x=document.createElement('button');x.type='button';x.textContent=n;if(c)x.className=c;x.onclick=async()=>{x.disabled=true;let m;try{m=await f()}catch{m="Ça n'a pas marché. Vérifie ton internet et réessaie."}dessR(m)};ra.lastChild.append(x)};
+  if(!peut||Notification.permission==='denied')return ra.lastChild.remove();
+  if(!on)return bt('Activer les rappels',async()=>{if(await Notification.requestPermission()==='granted')await abonner()},'main');
+  bt('Envoyer un essai',async()=>{await abonner();const{data,error}=await sb.functions.invoke('rappels',{body:{}});if(error)throw error;return data.recus?'Essai envoyé, il arrive dans quelques secondes.':"L'essai n'est pas parti. Arrête les rappels, puis réactive-les."});
+  bt('Arrêter',arrete)}
+ dessR();el('adj').addEventListener('click',()=>dessR());
+ el('da').append(ra,im,b);
 }
+if('serviceWorker'in navigator)navigator.serviceWorker.onmessage=e=>{const l=e.data?.lien;if(/^\.\/\?q=[a-z]+$/.test(l))location.href=l};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
