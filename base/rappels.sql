@@ -65,11 +65,11 @@ language sql stable set search_path = '' as $$
   p as (select 'paiement' id, string_agg(distinct nom, ', ') texte, bool_or(resilier) resilier from z
           where le = demain or rep > 0 and n > 0 and n % rep = 0 and (le + make_interval(months => n))::date = demain
         union all select 'paiement-note', string_agg(coalesce(note, nom), E'\n'), bool_or(resilier) from z where du_jour
-        -- 3 semaines puis 1 semaine avant ; un 29 février se fête le 28 les autres années
+        -- cadeau : 3 semaines puis 1 semaine avant ; virement : 3 jours avant ; un 29 février se fête le 28 les autres années
         union all select 'anniv', string_agg(nom || ', le ' || replace(to_char(le, 'FMDD') || ' ', '1 ', case to_char(le, 'FMDD') when '1' then '1er ' else '1 ' end) || (array['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'])[extract(month from le)::int]
-            || case idees when 0 then '. Pas encore d''idée de cadeau.' when 1 then '. 1 idée notée.' else '. ' || idees || ' idées notées.' end, E'\n' order by le, nom), false
-          from (select a.donnees->>'nom' nom, jsonb_array_length(coalesce(a.donnees->'idees', '[]')) idees, a.donnees->>'jour' jour, d.j + v le
-                from d, public.documents a, unnest(array[7, 21]) v where a.collection = 'anniversaires') a
+            || case when virement then '. Pense à ton petit virement.' when idees = 0 then '. Pas encore d''idée de cadeau.' when idees = 1 then '. 1 idée notée.' else '. ' || idees || ' idées notées.' end, E'\n' order by le, nom), false
+          from (select a.donnees->>'nom' nom, jsonb_array_length(coalesce(a.donnees->'idees', '[]')) idees, a.donnees->>'jour' jour, coalesce((a.donnees->>'virement')::boolean, false) virement, d.j + v le
+                from d, public.documents a, unnest(case when a.donnees->>'virement' = 'true' then array[3] else array[7, 21] end) v where a.collection = 'anniversaires') a
           where jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
   select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier
   from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
