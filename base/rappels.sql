@@ -27,7 +27,8 @@ create table public.rappels (
   titre text not null,
   texte text not null,
   lien text not null default './',
-  dernier date
+  dernier date,
+  le date -- un seul jour précis
 );
 -- Clés d'envoi, créées toutes seules au premier appel de la fonction.
 create table public.cles_envoi (
@@ -73,13 +74,14 @@ language sql stable set search_path = '' as $$
           where (jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
             -- déjà acheté ou envoyé : plus de rappel
             and not exists (select 1 from public.documents y where y.collection = 'paiements' and y.donnees->>'anniv' = a.id and y.donnees->>'date' = le::text and (y.donnees->>'paye')::boolean))
-  select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier
+  select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier, r.le
   from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
     and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
     and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>replace(r.id, '-note', '') = 'false')
     and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
       when r.id like 'paiement%' or r.id = 'anniv' then p.texte is not null
+      when r.le is not null then r.le = d.j
       when r.jour is null then true
       else q.non is null and least(r.jour, extract(day from date_trunc('month', p_maintenant) + interval '1 month - 1 day')) = extract(day from p_maintenant) end
 $$;
