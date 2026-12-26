@@ -25,12 +25,13 @@
 </div></header>
 <nav><a href="#ensemble">Ensemble</a><a href="#produits">Produits</a></nav>
 <main class="w">
-<div data-v="ensemble"><div class="hp"><div id="defi"><div class="co" id="co" hidden></div><div class="tls" id="cats"></div><div id="gkw"></div></div><div id="av"></div></div><button class="gm" id="gob"><strong id="gbt"></strong><span id="gb"></span></button><button class="add" id="cadd">Ajouter une poche</button></div>
+<div data-v="ensemble"><div class="hp"><div id="defi"><div class="co" id="co" hidden></div><div class="tls" id="cats"></div><div id="gkw"></div></div><div id="av"></div></div><button class="gm" id="gob"><strong id="gbt"></strong><span id="gb"></span></button><button class="gm gn" id="gan"></button><button class="add" id="cadd">Ajouter une poche</button></div>
 <div data-v="produits" hidden><div class="ht"><h1>Mes produits</h1><button class="ro" id="mago" aria-label="Je suis au magasin"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg></button><button class="ro main" id="add" aria-label="Ajouter un produit"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><p class="sub" id="sub"></p><div class="chips" id="chips"></div><div id="grid"></div></div>
 </main>
 <dialog id="mag" aria-label="Mode magasin"></dialog>
 <dialog id="car" class="plein" aria-label="Mes cartes cadeau"></dialog>
 <dialog id="bud" class="plein" aria-label="Budget"></dialog>
+<dialog id="ann" class="plein" aria-label="Anniversaires"></dialog>
 <dialog id="tri" aria-label="Tri du mois"></dialog>
 <dialog id="bil" aria-label="Bilan du mois"></dialog>
 <dialog id="db"><form id="fb"><h2 id="fbt">Chiffres du mois</h2><div class="two"><label for="b-courses">Courses (€)<input id="b-courses" inputmode="decimal"></label><label for="b-restos">Restos et Uber (€)<input id="b-restos" inputmode="decimal"></label><label for="b-vetements">Vêtements (€)<input id="b-vetements" inputmode="decimal"></label><label for="b-soin">Soin et ménage (€)<input id="b-soin" inputmode="decimal"></label><label for="b-autres">Loyer et le reste (€)<input id="b-autres" inputmode="decimal"></label><label for="b-epargne">Mis de côté (€)<input id="b-epargne" inputmode="decimal"></label></div><p class="info">Recopie ces totaux depuis ta banque en fin de mois.</p><div class="act"><button class="main">Enregistrer</button><button type="button" data-x>Annuler</button></div></form></dialog>
@@ -67,6 +68,10 @@
 <label for="y-cat">Catégorie<select id="y-cat"></select></label><label for="y-rep">Revient<select id="y-rep"><option value="0">Une seule fois</option><option value="1">Tous les mois</option><option value="3">Tous les 3 mois</option><option value="6">Tous les 6 mois</option><option value="12">Tous les ans</option></select></label></div>
 <label class="chk" for="y-paye"><input id="y-paye" type="checkbox"> Déjà payé</label>
 <div class="act"><button class="main">Enregistrer</button><button type="button" data-x>Annuler</button><button type="button" class="del" id="y-del">Supprimer</button></div></form></dialog>
+<dialog id="dn"><form id="fn"><h2 id="nt">Anniversaire</h2><label for="n-nom">Prénom<input id="n-nom" autocomplete="off" required></label>
+<div class="two"><label for="n-j">Jour<input id="n-j" inputmode="numeric" required></label><label for="n-m">Mois<select id="n-m"><option value="01">janvier</option><option value="02">février</option><option value="03">mars</option><option value="04">avril</option><option value="05">mai</option><option value="06">juin</option><option value="07">juillet</option><option value="08">août</option><option value="09">septembre</option><option value="10">octobre</option><option value="11">novembre</option><option value="12">décembre</option></select></label></div>
+<label for="n-b">Budget cadeau maximum (€)<input id="n-b" inputmode="decimal" placeholder="facultatif"></label>
+<div class="act"><button class="main">Enregistrer</button><button type="button" data-x>Annuler</button><button type="button" class="del" id="n-del">Supprimer</button></div></form></dialog>
 <dialog id="dq" tabindex="-1" aria-label="Question"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="vendor/supabase.js"></script>

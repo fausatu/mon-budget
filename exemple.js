@@ -10,5 +10,6 @@ window.EXEMPLE=()=>{
  'categories/loyer':c('Charges fixes',400,6),'categories/transport':c('Transport',50,7),'categories/abos':c('Abonnements',30,8),'categories/ci':c('Famille',40,9),
  ['paiements/e1']:y('Marché',32.5,'courses',m+'-'+j,true),['paiements/e2']:y('Cinéma',11,'plaisir',m+'-'+j,true),
  ['paiements/e3']:y('Loyer exemple',350,'loyer',s+'-05',false,1),['paiements/e4']:y('Internet exemple',20,'loyer',m+'-28',false,1),['paiements/e5']:y('Musique exemple',10,'abos',m+'-28',false,1),
+ 'anniversaires/a':{nom:'Prénom exemple',jour:'03-15',budget:30,idees:['Un livre']},
  'produits/a':q('Gel douche','Exemple',4,'Supermarché',1),'produits/b':q('Crème visage','Exemple',12,'Pharmacie',2),'produits/c':q('Liquide vaisselle','Exemple',2.5,'Action',3),
  ['suivi/'+m+'_a']:{pid:'a',mois:m,s:'achete',prix:4,date:m+'-'+j}}};

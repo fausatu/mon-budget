@@ -311,8 +311,26 @@ function demandeA(){const e=C.find(c=>c.id==='epargne'),q=e?.achat,m=moisA(q),a=
 // essai à résilier avant qu'il devienne payant : « oui » enlève le paiement prévu, donc ses rappels aussi
 function demandeS(){const y=Y.filter(y=>y.resilier&&!y.paye).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'))[0];if(!y)return toast("C'est déjà noté");const{id,...d}=y;
  pose(`Tu as résilié ${esc(y.resilier)} ?`,'',`Si oui, j'enlève les ${eur(y.montant)} prévus${y.date?' le '+jm(y.date):''}.`,async()=>{if(await save(()=>db.doc('paiements/'+id).delete())){DQ.close();toast('Paiement prévu enlevé','Annuler',()=>save(()=>db.doc('paiements/'+id).set(d)))}},()=>{DQ.close();toast("D'accord, pense à le faire à temps")})}
-// ouverture depuis un rappel : ./?q=envoi, achat, verse ou resilier. Jusqu'au 5, la fin de mois concerne encore le mois d'avant
-{const q=new URLSearchParams(location.search).get('q');if(['envoi','achat','verse','resilier'].includes(q)){const i=setInterval(()=>{if(!C||!Y||!P)return;clearInterval(i);setTimeout(()=>{history.replaceState(null,'',location.pathname);if(q==='envoi'){cur=mois(now,now.getDate()<=5?-1:0);render();demandeE()}else if(q==='verse'){cur=mois(now,0);render();demandeV()}else if(q==='resilier')demandeS();else demandeA()},200)},150)}}
+// anniversaires : le prochain sur l'accueil, puis la liste avec un carnet d'idées par personne. Ne touche à aucun chiffre du budget
+let N=null,en=null;
+const procA=a=>{const[m,j]=a.jour.split('-').map(Number),h=new Date(now.getFullYear(),now.getMonth(),now.getDate()),f=y=>new Date(y,m-1,Math.min(j,new Date(y,m,0).getDate())),d=f(h.getFullYear())<h?f(h.getFullYear()+1):f(h.getFullYear());return{d,n:Math.round((d-h)/864e5)}};
+const quandA=a=>{const{d,n}=procA(a);return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'}).replace(/^1 /,'1er ')+', '+(n===0?"c'est aujourd'hui":n===1?'demain':`dans ${n} jours`)};
+const triN=()=>[...N].sort((a,b)=>procA(a).n-procA(b).n);
+function carteN(){$('gan').hidden=!N;if(!N)return;const a=triN()[0];$('gan').innerHTML=`<strong>${a?'Prochain anniversaire':'Anniversaires'}</strong><small>${a?`<b>${esc(a.nom)}</b> ${quandA(a)}`:'Note une date et tes idées de cadeau'}</small>`;if($('ann').open)dessN()}
+function dessN(){const x=document.activeElement?.id,v=Object.fromEntries([...$('ann').querySelectorAll('input')].map(i=>[i.id,i.value])),h=$('ann').scrollTop;
+ $('ann').innerHTML=`<div class="bh"><div class="w"><div class="tt"><b>Anniversaires</b>${FERME('data-b="fermer"')}</div></div></div><div class="w anl">${triN().map(a=>`<section class="ec"><div class="ah"><div><h2>${esc(a.nom)}</h2><p>${quandA(a)}</p></div><button data-mod="${esc(a.id)}" aria-label="Modifier ${esc(a.nom)}">Modifier</button></div>${a.budget?`<p class="ab">Budget : <b>${eur(a.budget)}</b> maximum</p>`:''}${a.idees?.length?`<ul>${a.idees.map((t,i)=>`<li><span>${esc(t)}</span><button data-ote="${i}" data-id="${esc(a.id)}" aria-label="Enlever l'idée ${esc(t)}">×</button></li>`).join('')}</ul>`:''}<form data-id="${esc(a.id)}"><input id="i-${esc(a.id)}" aria-label="Idée de cadeau pour ${esc(a.nom)}" placeholder="Une idée de cadeau" autocomplete="off" maxlength="120"><button aria-label="Ajouter l'idée">+</button></form></section>`).join('')}<button class="add" data-b="plus">Ajouter un anniversaire</button></div>`;
+ for(const i of $('ann').querySelectorAll('input'))i.value=v[i.id]||'';if(x)$(x)?.focus({preventScroll:true});$('ann').scrollTop=h}
+function ouvreN(){if(!N)return;dessN();if(!$('ann').open)$('ann').showModal();$('ann').scrollTop=0}
+function openN(a){en=a;$('fn').reset();$('nt').textContent=a?'Modifier':'Nouvel anniversaire';if(a){$('n-nom').value=a.nom;$('n-m').value=a.jour.slice(0,2);$('n-j').value=+a.jour.slice(3);$('n-b').value=fr(a.budget)}$('n-del').hidden=!a;$('n-del').textContent='Supprimer';$('dn').showModal()}
+$('gan').onclick=ouvreN;
+$('ann').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=N.find(a=>a.id===(b.dataset.mod||b.dataset.id));if(b.dataset.b==='fermer')$('ann').close();else if(b.dataset.b==='plus')openN(null);else if(b.dataset.mod)openN(a);
+ else if(b.dataset.ote){const l=a.idees,f=x=>save(()=>db.doc('anniversaires/'+a.id).update({idees:x}));f(l.filter((_,i)=>i!==+b.dataset.ote)).then(k=>k&&toast('Idée enlevée','Annuler',()=>f(l)))}};
+$('ann').onsubmit=async e=>{e.preventDefault();const a=N.find(a=>a.id===e.target.dataset.id),i=e.target.querySelector('input'),t=i.value.trim();if(!t)return;i.value='';if(!await save(()=>db.doc('anniversaires/'+a.id).update({idees:[...a.idees||[],t]})))$('i-'+a.id).value=t};
+$('fn').onsubmit=async e=>{e.preventDefault();const j=+$('n-j').value,m=$('n-m').value,t=$('n-b').value.trim(),n=num(t);if(!Number.isInteger(j)||j<1||j>new Date(2024,+m,0).getDate())return toast("Ce jour n'existe pas dans ce mois");if(t&&n==null)return toast('Écris un montant, par exemple 25');
+ const{id,...d}=en||{id:'a'+Date.now(),idees:[]};if(await save(()=>db.doc('anniversaires/'+id).set({...d,nom:$('n-nom').value.trim(),jour:m+'-'+String(j).padStart(2,'0'),budget:n||null})))$('dn').close()};
+$('n-del').onclick=async()=>{if($('n-del').textContent==='Supprimer')return $('n-del').textContent='Oui, supprimer';if(await save(()=>db.doc('anniversaires/'+en.id).delete()))$('dn').close()};
+// ouverture depuis un rappel : ./?q=envoi, achat, verse, resilier ou anniv. Jusqu'au 5, la fin de mois concerne encore le mois d'avant
+{const q=new URLSearchParams(location.search).get('q');if(['envoi','achat','verse','resilier','anniv'].includes(q)){const i=setInterval(()=>{if(!C||!Y||!P)return;clearInterval(i);setTimeout(()=>{history.replaceState(null,'',location.pathname);if(q==='envoi'){cur=mois(now,now.getDate()<=5?-1:0);render();demandeE()}else if(q==='verse'){cur=mois(now,0);render();demandeV()}else if(q==='resilier')demandeS();else if(q==='anniv')ouvreN();else demandeA()},200)},150)}}
 $('salaire').onchange=()=>{const t=$('salaire').value.trim(),n=num(t);if(t&&n==null)return render();save(()=>db.doc('reglages/salaire').set({montant:t?n:null}))};
 addEventListener('hashchange',()=>{view();render();scrollTo(0,0)});view();
 $('add').onclick=()=>openP(null);document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -330,6 +348,7 @@ render();
  db.doc('reglages/bourse').onSnapshot(s=>{bo=s.exists?s.data():null;render()},()=>{});
  db.collection('produits').onSnapshot(s=>{P=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.ordre-b.ordre);render()},err);
  for(const[n,f]of[['categories',l=>{C=l.sort((a,b)=>a.ordre-b.ordre)}],['paiements',l=>Y=l]])db.collection(n).onSnapshot(s=>{f(s.docs.map(d=>({...d.data(),id:d.id})));render()},err);
+ db.collection('anniversaires').onSnapshot(s=>{N=s.docs.map(d=>({...d.data(),id:d.id}));carteN()},()=>{});
  db.collection('bilans').onSnapshot(s=>{B=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));render()},err);
  db.doc('reglages/cartes').onSnapshot(s=>{K=s.exists?s.data().l||[]:[];dessK()},()=>{});
  db.doc('reglages/hors').onSnapshot(s=>{hors=s.exists?s.data().mois:{};render()},err);

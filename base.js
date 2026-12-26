@@ -111,7 +111,7 @@ if(!url){
   bt('Envoyer un essai',async()=>{await abonner();const{data,error}=await sb.functions.invoke('rappels',{body:{}});if(error)throw error;return data.recus?'Essai envoyé, il arrive dans quelques secondes.':"L'essai n'est pas parti. Arrête les rappels, puis réactive-les."});
   bt('Arrêter',arrete);
   // ces rappels se coupent un par un
-  for(const[k,nom]of[['paiement','La veille d\'un paiement'],['soir','Chaque soir à 21 h']]){const l=document.createElement('label'),c=document.createElement('input');l.className='chk';l.htmlFor=c.id='r-'+k;c.type='checkbox';c.checked=docs.get('reglages/rappels')?.[k]!==false;l.append(c,' '+nom);ra.append(l);
+  for(const[k,nom]of[['paiement','La veille d\'un paiement'],['anniv','Avant un anniversaire'],['soir','Chaque soir à 21 h']]){const l=document.createElement('label'),c=document.createElement('input');l.className='chk';l.htmlFor=c.id='r-'+k;c.type='checkbox';c.checked=docs.get('reglages/rappels')?.[k]!==false;l.append(c,' '+nom);ra.append(l);
    c.onchange=async()=>{c.disabled=true;let m;try{await db.lot([['reglages/rappels',{[k]:c.checked}]]);m=c.checked?'Rappel activé.':'Rappel coupé.'}catch{m="Ça n'a pas marché. Vérifie ton internet et réessaie."}dessR(m)}}}
  dessR();el('adj').addEventListener('click',()=>dessR());
  el('da').append(ra,im,b);

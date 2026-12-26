@@ -9,7 +9,7 @@ create policy "voir son accès" on public.acces for select to authenticated usin
 
 create table public.documents (
   proprietaire uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  collection text not null check (collection in ('reglages','suivi','produits','bilans','categories','paiements')),
+  collection text not null check (collection in ('reglages','suivi','produits','bilans','categories','paiements','anniversaires')),
   id text not null check (length(id) between 1 and 100),
   donnees jsonb not null check (jsonb_typeof(donnees) = 'object'),
   modifie_le timestamptz not null default now(),

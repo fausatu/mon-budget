@@ -64,14 +64,20 @@ language sql stable set search_path = '' as $$
   -- « paiement » : prévus demain, répétitions comprises. « paiement-note » : jours choisis dans « rappels », avec le texte « note »
   p as (select 'paiement' id, string_agg(distinct nom, ', ') texte, bool_or(resilier) resilier from z
           where le = demain or rep > 0 and n > 0 and n % rep = 0 and (le + make_interval(months => n))::date = demain
-        union all select 'paiement-note', string_agg(coalesce(note, nom), E'\n'), bool_or(resilier) from z where du_jour)
+        union all select 'paiement-note', string_agg(coalesce(note, nom), E'\n'), bool_or(resilier) from z where du_jour
+        -- 3 semaines puis 1 semaine avant ; un 29 février se fête le 28 les autres années
+        union all select 'anniv', string_agg(nom || ', le ' || replace(to_char(le, 'FMDD') || ' ', '1 ', case to_char(le, 'FMDD') when '1' then '1er ' else '1 ' end) || (array['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'])[extract(month from le)::int]
+            || case idees when 0 then '. Pas encore d''idée de cadeau.' when 1 then '. 1 idée notée.' else '. ' || idees || ' idées notées.' end, E'\n' order by le, nom), false
+          from (select a.donnees->>'nom' nom, jsonb_array_length(coalesce(a.donnees->'idees', '[]')) idees, a.donnees->>'jour' jour, d.j + v le
+                from d, public.documents a, unnest(array[7, 21]) v where a.collection = 'anniversaires') a
+          where jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
   select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier
   from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
     and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
     and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>replace(r.id, '-note', '') = 'false')
     and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
-      when r.id like 'paiement%' then p.texte is not null
+      when r.id like 'paiement%' or r.id = 'anniv' then p.texte is not null
       when r.jour is null then true
       else q.non is null and least(r.jour, extract(day from date_trunc('month', p_maintenant) + interval '1 month - 1 day')) = extract(day from p_maintenant) end
 $$;
