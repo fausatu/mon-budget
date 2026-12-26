@@ -59,7 +59,7 @@ language sql stable set search_path = '' as $$
         union all select 'achat', coalesce(a->>'dernier' >= d.k, false), case when a->>'non' like d.k || '%' then (a->>'non')::date end from e, d),
   y as (select donnees->>'nom' nom, donnees->>'note' note, donnees ? 'resilier' resilier, coalesce(donnees->'rappels', '[]') ? d.j::text du_jour,
           nullif(donnees->>'date', '')::date le, coalesce((donnees->>'rep')::int, 0) rep, d.j + 1 demain
-        from d, public.documents where collection = 'paiements' and not coalesce((donnees->>'paye')::boolean, false)),
+        from d, public.documents where collection = 'paiements' and not coalesce((donnees->>'paye')::boolean, false) and not donnees ? 'anniv'), -- les anniversaires ont leurs propres rappels
   z as (select *, ((extract(year from demain) - extract(year from le)) * 12 + extract(month from demain) - extract(month from le))::int n from y),
   -- « paiement » : prévus demain, répétitions comprises. « paiement-note » : jours choisis dans « rappels », avec le texte « note »
   p as (select 'paiement' id, string_agg(distinct nom, ', ') texte, bool_or(resilier) resilier from z
@@ -68,9 +68,11 @@ language sql stable set search_path = '' as $$
         -- cadeau : 3 semaines puis 1 semaine avant ; virement : 3 jours avant ; un 29 février se fête le 28 les autres années
         union all select 'anniv', string_agg(nom || ', le ' || replace(to_char(le, 'FMDD') || ' ', '1 ', case to_char(le, 'FMDD') when '1' then '1er ' else '1 ' end) || (array['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'])[extract(month from le)::int]
             || case when virement then '. Pense à ton petit virement.' when idees = 0 then '. Pas encore d''idée de cadeau.' when idees = 1 then '. 1 idée notée.' else '. ' || idees || ' idées notées.' end, E'\n' order by le, nom), false
-          from (select a.donnees->>'nom' nom, jsonb_array_length(coalesce(a.donnees->'idees', '[]')) idees, a.donnees->>'jour' jour, coalesce((a.donnees->>'virement')::boolean, false) virement, d.j + v le
+          from (select a.id, a.donnees->>'nom' nom, jsonb_array_length(coalesce(a.donnees->'idees', '[]')) idees, a.donnees->>'jour' jour, coalesce((a.donnees->>'virement')::boolean, false) virement, d.j + v le
                 from d, public.documents a, unnest(case when a.donnees->>'virement' = 'true' then array[3] else array[7, 21] end) v where a.collection = 'anniversaires') a
-          where jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
+          where (jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
+            -- déjà acheté ou envoyé : plus de rappel
+            and not exists (select 1 from public.documents y where y.collection = 'paiements' and y.donnees->>'anniv' = a.id and y.donnees->>'date' = le::text and (y.donnees->>'paye')::boolean))
   select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier
   from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
