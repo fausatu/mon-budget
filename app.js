@@ -350,6 +350,19 @@ function openN(a){en=a;$('fn').reset();$('nt').textContent=a?'Modifier':'Nouvel 
 $('n-t').onchange=()=>$('n-bl').textContent=$('n-t').value?'Montant (€)':'Budget maximum (€)';
 async function lieN(id,d){const l=Y.filter(y=>y.anniv===id),q=l.find(y=>!y.paye),j=d&&day(procA(d).d);if(!d?.budget)return q&&db.doc('paiements/'+q.id).delete();
  const x={nom:d.nom+(d.virement?', petit virement':', cadeau'),montant:d.budget,date:j,mois:j.slice(0,7)};if(q)return db.doc('paiements/'+q.id).update(x);if(C.some(c=>c.id==='cadeaux')&&!l.some(y=>y.date===j))return db.doc('paiements/p'+Date.now()).set({...x,cat:'cadeaux',rep:0,paye:false,anniv:id})}
+// montants floutés à l'ouverture : chaque montant est mis dans <x-m>, que la classe « flou » du corps de page rend illisible
+{const RE=/[−+-]?\s?\d[\d\s.,]*€/g,SANS='x-m,#rp,script,style,svg,select,textarea';
+ const emballe=t=>{const s=t.data,p=t.parentElement;if(!p||!/\d[\d\s.,]*€/.test(s)||p.closest(SANS))return;const o=document.createElement('x-t');let i=0;
+  for(const r of s.matchAll(RE)){const m=document.createElement('x-m');m.textContent=r[0];o.append(s.slice(i,r.index),m);i=r.index+r[0].length}
+  o.append(s.slice(i));t.replaceWith(o)};
+ const parcours=n=>{if(n.nodeType===3)return emballe(n);if(n.nodeType!==1)return;const w=document.createTreeWalker(n,4),l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(emballe)};
+ new MutationObserver(l=>{for(const m of l)m.type==='childList'?m.addedNodes.forEach(parcours):parcours(m.target)}).observe(document.body,{childList:true,subtree:true,characterData:true});parcours(document.body);
+ const flou=on=>{document.body.classList.toggle('flou',on);$('oeil').setAttribute('aria-label',on?'Voir les montants':'Cacher les montants')};
+ $('oeil').onclick=()=>flou(!document.body.classList.contains('flou'));
+ // dans une page ouverte par-dessus l'accueil, l'œil n'est pas là : toucher un montant flouté les montre tous
+ document.addEventListener('click',e=>{if(document.body.classList.contains('flou')&&e.target.closest('x-m')&&!e.target.closest('button,a,summary,label'))flou(false)});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flou(true)})}
+
 // le paquet remue une fois quand on ouvre l'app, ou qu'on y revient
 const remue=()=>$('cad').classList.add('remue');remue();$('cad').addEventListener('animationend',e=>{if(e.target.classList.contains('pg'))$('cad').classList.remove('remue')});document.addEventListener('visibilitychange',()=>{if(!document.hidden)remue()});
 $('ann').oncancel=e=>{if(e.target===$('ann')&&na&&nl){e.preventDefault();retourN()}};

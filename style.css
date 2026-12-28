@@ -222,3 +222,7 @@ body.att>:not(#att):not(#porte):not(#essai){display:none!important}body.att #att
 @keyframes paquet{12%{transform:scale(1.06,.92)}27%{transform:translateY(-5px) rotate(-7deg)}42%{transform:rotate(6deg)}58%{transform:rotate(-4deg)}73%{transform:rotate(2.5deg)}88%{transform:rotate(-1deg)}}
 @keyframes couvercle{15%{transform:none}31%{transform:translateY(-6px) rotate(-5deg)}46%{transform:translateY(-2px) rotate(3deg)}70%{transform:none}}
 @keyframes noeud{15%{transform:none}35%{transform:scale(1.14,.9)}54%{transform:scale(.93,1.1)}73%{transform:scale(1.05,.97)}}
+
+/* montants floutés à l'ouverture, l'œil de l'anneau les montre */
+.flou x-m,.flou input[inputmode=decimal]:not(:focus,:placeholder-shown,#p-duree){filter:blur(max(6px,.3em));user-select:none;-webkit-user-select:none}.flou x-m{display:inline-block;white-space:nowrap}
+.an>div{z-index:1}.an #oeil{display:grid;place-items:center;width:44px;height:40px;min-height:0;margin:0 auto -14px;padding:0;border:0;background:none;box-shadow:none;color:var(--soft)}#oeil .bar-o{visibility:hidden}.flou #oeil .bar-o{visibility:visible}
