@@ -325,12 +325,12 @@ let N=null,en=null;
 const procA=a=>{const[m,j]=a.jour.split('-').map(Number),h=new Date(now.getFullYear(),now.getMonth(),now.getDate()),f=y=>new Date(y,m-1,Math.min(j,new Date(y,m,0).getDate())),d=f(h.getFullYear())<h?f(h.getFullYear()+1):f(h.getFullYear());return{d,n:Math.round((d-h)/864e5)}};
 const quandA=(a,{d,n}=procA(a))=>{return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'}).replace(/^1 /,'1er ')+', '+(n===0?"c'est aujourd'hui":n===1?'demain':`dans ${n} jours`)};
 const triN=()=>[...N].sort((a,b)=>procA(a).n-procA(b).n);
-// sur l'accueil : seulement les mois où il y en a un, et les 5 derniers jours du mois d'avant. La liste entière reste dans la poche cadeaux et les réglages
+// sur l'accueil : seulement les mois où il y en a un, et les 5 derniers jours du mois d'avant. La liste entière reste dans la poche cadeaux
 function carteN(){const h=new Date(now.getFullYear(),now.getMonth(),now.getDate()),ici=key(cur)===key(now),fin=ici&&now.getDate()>new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-5;
  const l=!N||key(cur)<key(now)?[]:[cur,...fin?[mois(cur,1)]:[]].flatMap(m=>N.filter(a=>+a.jour.slice(0,2)===m.getMonth()+1).map(a=>{const d=new Date(m.getFullYear(),m.getMonth(),Math.min(+a.jour.slice(3),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));return{a,d,n:Math.round((d-h)/864e5)}})).filter(x=>x.n>=0).sort((x,y)=>x.n-y.n);
- // téléphone : un petit paquet en haut. « 13 » dans le mois affiché, « 13/01 » avant ; plus rien une fois acheté ou envoyé
+ // un petit paquet près de l'anneau. « 13 » dans le mois affiché, « 13/01 » avant ; plus rien une fois acheté ou envoyé
  const g=l.filter(x=>!payN(x.a)?.paye),p=g[0];$('cad').hidden=!p;if(p){$('cad-j').textContent=p.d.getMonth()===cur.getMonth()?p.d.getDate():jm(day(p.d));$('cad').setAttribute('aria-label','Cadeaux : '+g.map(x=>`${x.a.nom}, ${x.n?'le '+x.d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'}).replace(/^1 /,'1er '):"aujourd'hui"}`).join(' ; '));$('cad').onclick=()=>ouvreN(g.length===1?p.a.id:null)}
- $('gan').hidden=!l.length;$('gan').classList.toggle('un',l.length===1);$('gan').innerHTML=l.map(x=>cadN(x.a,x)).join('');if($('ann').open)dessN()}
+ if($('ann').open)dessN()}
 // une carte cadeau par personne, toujours de la même couleur
 const NOEUD='<svg viewBox="-40 -24 80 62" aria-hidden="true"><path d="M0 0C-10-20-34-22-36-8C-37 8-14 8 0 0ZM0 0C10-20 34-22 36-8C37 8 14 8 0 0ZM-3 2L-20 30L-9 27L-3 34L3 6ZM3 2L20 30L9 27L3 34L-3 6Z"/><rect x="-7" y="-7" width="14" height="14" rx="5"/></svg>';
 const cadN=(a,x,fixe)=>{const[d,q]=quandA(a,x).split(', '),v=[...N].sort((a,b)=>a.jour.localeCompare(b.jour)||a.id.localeCompare(b.id)).indexOf(a)%4,t=fixe?'div':'button';return`<${t} class="ca v${v}"${fixe?'':` data-p="${esc(a.id)}"`}>${NOEUD}<span class="cn"><b>${esc(a.nom)}</b><i aria-hidden="true">${d}</i></span><span class="cq"><b>${d}</b> ${q}</span></${t}>`};
@@ -352,7 +352,6 @@ async function lieN(id,d){const l=Y.filter(y=>y.anniv===id),q=l.find(y=>!y.paye)
  const x={nom:d.nom+(d.virement?', petit virement':', cadeau'),montant:d.budget,date:j,mois:j.slice(0,7)};if(q)return db.doc('paiements/'+q.id).update(x);if(C.some(c=>c.id==='cadeaux')&&!l.some(y=>y.date===j))return db.doc('paiements/p'+Date.now()).set({...x,cat:'cadeaux',rep:0,paye:false,anniv:id})}
 // le paquet remue une fois quand on ouvre l'app, ou qu'on y revient
 const remue=()=>$('cad').classList.add('remue');remue();$('cad').addEventListener('animationend',e=>{if(e.target.classList.contains('pg'))$('cad').classList.remove('remue')});document.addEventListener('visibilitychange',()=>{if(!document.hidden)remue()});
-$('ganr').onclick=()=>ouvreN();$('gan').onclick=e=>{const b=e.target.closest('[data-p]');if(b)ouvreN(b.dataset.p)};
 $('ann').oncancel=e=>{if(e.target===$('ann')&&na&&nl){e.preventDefault();retourN()}};
 let hl=0;const retourN=()=>{const i=na;na=null;dessN();$('ann').scrollTop=hl;$('ann').querySelector(`[data-p="${CSS.escape(i)}"]`)?.focus({preventScroll:true})};
 $('ann').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=N.find(a=>a.id===(b.dataset.mod||b.dataset.id));if(b.dataset.b==='fermer')na&&nl?retourN():$('ann').close();else if(b.dataset.p){hl=$('ann').scrollTop;na=b.dataset.p;nl=true;dessN();$('ann').scrollTop=0;$('ann').querySelector('.clo').focus({preventScroll:true})}else if(b.dataset.b==='fait'){const a=N.find(a=>a.id===na),y=payN(a);if(a.virement)return faitN(a,y,y.montant);pose(`Cadeau pour ${esc(a.nom)}`,'Prix payé (€)','',t=>{const n=num(t);return n?faitN(a,y,n):toast('Écris un montant, par exemple 25')},()=>DQ.close(),['Enregistrer','Annuler']);$('q-n').value=y.montant.toFixed(2).replace('.',',')}else if(b.dataset.b==='plus')openN(null);else if(b.dataset.mod)openN(a);

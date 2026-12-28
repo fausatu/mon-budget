@@ -116,7 +116,7 @@ if(!url){
    return[h,u]});
   // pas encore activé : le bouton d'abord
   ra.replaceChildren(...on?[...listes,dit,act]:[dit,act,...listes])}
- for(const i of['rap','rapr']){el(i).hidden=false;el(i).onclick=()=>{dessR();el('rp').showModal();el('rp').scrollTop=0}}
+ el('rap').hidden=false;el('rap').onclick=()=>{dessR();el('rp').showModal();el('rp').scrollTop=0};
  el('da').append(im,b);
 }
 if('serviceWorker'in navigator)navigator.serviceWorker.onmessage=e=>{const l=e.data?.lien;if(/^\.\/\?q=[a-z]+$/.test(l))location.href=l};
