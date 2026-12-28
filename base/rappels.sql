@@ -78,7 +78,7 @@ language sql stable set search_path = '' as $$
   from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
     and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
-    and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>replace(r.id, '-note', '') = 'false')
+    and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>regexp_replace(r.id, '-(note|relance)$', '') = 'false')
     and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
       when r.id like 'paiement%' or r.id = 'anniv' then p.texte is not null
       when r.le is not null then r.le = d.j

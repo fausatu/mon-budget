@@ -61,7 +61,8 @@ const achats=c=>{const a=c.avoir,q=c.achat;if(!a)return '';let d=null;if(q){d=ne
 // ce qui part en epargne en fin de mois : le reste, moins ce qu'on garde (charges fixes, compte, paiements pas encore partis)
 const totE=()=>{const e=C.find(c=>c.id==='epargne');return totalR()??(sal==null?null:arr(sal-(e?mt(e):0)-sorti()+payeC('epargne')+repT()))};
 function aEnv(){const t=totE();if(t==null)return null;const l=C.find(c=>c.id==='loyer'),g=arr((l?Math.max(0,resteC(l)):0)+gardeC()),x=C.find(c=>c.id==='epargne')?.res?.[key(cur)]||0,du=arr(Y.filter(y=>inM(y)&&!y.paye&&!['loyer','reserve'].includes(y.cat)&&!cumuls().some(c=>c.id===y.cat)).reduce((a,y)=>a+y.montant,0));return{t,x,v:Math.max(0,arr(t-g-x-du)),g:arr(g+x+du)}}
-function finM(c){if(totalR()==null||key(cur)!==key(now)||now.getDate()<25)return '';const f=c.envois?.[key(cur)]?.m;if(f>0)return `<section class="ec"><p>Envoyé en fin de mois</p><p class="fm">${eur(f)}</p></section>`;const q=aEnv();
+// du 25 à la fin du mois, puis jusqu'au 5 dans le mois d'avant : la question arrive le 1er
+function finM(c){if(totalR()==null||!(key(cur)===key(now)&&now.getDate()>=25||key(cur)===key(mois(now,-1))&&now.getDate()<=5))return '';const f=c.envois?.[key(cur)]?.m;if(f>0)return `<section class="ec"><p>Envoyé en fin de mois</p><p class="fm">${eur(f)}</p></section>`;const q=aEnv();
  return `<section class="ec"><p>À envoyer en fin de mois</p><p class="fm">${eur(q.v)}</p>${duo([['À envoyer',q.v,1],['À garder',q.g,2]])}<button class="rq" data-b="envoi">Répondre</button></section>`}
 const reglE=c=>{const f=(i,l,n)=>`<label for="${i}">${l}<input id="${i}" inputmode="decimal" value="${n?String(n).replace('.',','):''}" placeholder="0"></label>`,a=c.avoir;return `<details><summary>Mettre à jour</summary><div class="two">${f('e-e','Espèces (€)',a?.e)}${f('e-n',"Nombre d'actions",a?.n)}${f('e-c','Actions payées (€)',a?.c)}${f('e-a','Valeur des actions (€)',a?avo(c).a:0)}</div>${f('e-p',esc(c.nomPlus||'Complément')+' par mois (€)',c.plus)}${f('e-res','À garder en plus des charges fixes (€)',c.res?.[key(cur)])}</details>`};
 const duo=S=>{const x=S.reduce((a,s)=>a+s[1],0)||1;return `<div class="bar">${S.filter(s=>s[1]>0).map(([,v,k])=>`<i class="k${k}" style="width:${v/x*100}%"></i>`).join('')}</div><div class="key">${S.filter(s=>s[1]>0).map(([l,v,k])=>`<span><i class="k${k}"></i>${l} <b>${eur(v)}</b></span>`).join('')}</div>`};
@@ -327,6 +328,8 @@ const triN=()=>[...N].sort((a,b)=>procA(a).n-procA(b).n);
 // sur l'accueil : seulement les mois où il y en a un, et les 5 derniers jours du mois d'avant. La liste entière reste dans la poche cadeaux et les réglages
 function carteN(){const h=new Date(now.getFullYear(),now.getMonth(),now.getDate()),ici=key(cur)===key(now),fin=ici&&now.getDate()>new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-5;
  const l=!N||key(cur)<key(now)?[]:[cur,...fin?[mois(cur,1)]:[]].flatMap(m=>N.filter(a=>+a.jour.slice(0,2)===m.getMonth()+1).map(a=>{const d=new Date(m.getFullYear(),m.getMonth(),Math.min(+a.jour.slice(3),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));return{a,d,n:Math.round((d-h)/864e5)}})).filter(x=>x.n>=0).sort((x,y)=>x.n-y.n);
+ // téléphone : un petit paquet en haut. « 13 » dans le mois affiché, « 13/01 » avant ; plus rien une fois acheté ou envoyé
+ const g=l.filter(x=>!payN(x.a)?.paye),p=g[0];$('cad').hidden=!p;if(p){$('cad-j').textContent=p.d.getMonth()===cur.getMonth()?p.d.getDate():jm(day(p.d));$('cad').setAttribute('aria-label','Cadeaux : '+g.map(x=>`${x.a.nom}, ${x.n?'le '+x.d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'}).replace(/^1 /,'1er '):"aujourd'hui"}`).join(' ; '));$('cad').onclick=()=>ouvreN(g.length===1?p.a.id:null)}
  $('gan').hidden=!l.length;$('gan').classList.toggle('un',l.length===1);$('gan').innerHTML=l.map(x=>cadN(x.a,x)).join('');if($('ann').open)dessN()}
 // une carte cadeau par personne, toujours de la même couleur
 const NOEUD='<svg viewBox="-40 -24 80 62" aria-hidden="true"><path d="M0 0C-10-20-34-22-36-8C-37 8-14 8 0 0ZM0 0C10-20 34-22 36-8C37 8 14 8 0 0ZM-3 2L-20 30L-9 27L-3 34L3 6ZM3 2L20 30L9 27L3 34L-3 6Z"/><rect x="-7" y="-7" width="14" height="14" rx="5"/></svg>';
@@ -347,6 +350,8 @@ function openN(a){en=a;$('fn').reset();$('nt').textContent=a?'Modifier':'Nouvel 
 $('n-t').onchange=()=>$('n-bl').textContent=$('n-t').value?'Montant (€)':'Budget maximum (€)';
 async function lieN(id,d){const l=Y.filter(y=>y.anniv===id),q=l.find(y=>!y.paye),j=d&&day(procA(d).d);if(!d?.budget)return q&&db.doc('paiements/'+q.id).delete();
  const x={nom:d.nom+(d.virement?', petit virement':', cadeau'),montant:d.budget,date:j,mois:j.slice(0,7)};if(q)return db.doc('paiements/'+q.id).update(x);if(C.some(c=>c.id==='cadeaux')&&!l.some(y=>y.date===j))return db.doc('paiements/p'+Date.now()).set({...x,cat:'cadeaux',rep:0,paye:false,anniv:id})}
+// le paquet remue une fois quand on ouvre l'app, ou qu'on y revient
+const remue=()=>$('cad').classList.add('remue');remue();$('cad').addEventListener('animationend',e=>{if(e.target.classList.contains('pg'))$('cad').classList.remove('remue')});document.addEventListener('visibilitychange',()=>{if(!document.hidden)remue()});
 $('ganr').onclick=()=>ouvreN();$('gan').onclick=e=>{const b=e.target.closest('[data-p]');if(b)ouvreN(b.dataset.p)};
 $('ann').oncancel=e=>{if(e.target===$('ann')&&na&&nl){e.preventDefault();retourN()}};
 let hl=0;const retourN=()=>{const i=na;na=null;dessN();$('ann').scrollTop=hl;$('ann').querySelector(`[data-p="${CSS.escape(i)}"]`)?.focus({preventScroll:true})};

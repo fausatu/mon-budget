@@ -95,7 +95,7 @@ if(!url){
    const{error}=await sb.storage.from(BP).upload(uid+'/'+c,f,{contentType:f.type});if(!error||String(error.statusCode)==='409'||/exists/i.test(error.message))ok++}
   if(ok===l.length)return location.reload();t.textContent=`${l.length-ok} image${l.length-ok>1?'s':''} pas envoyée${l.length-ok>1?'s':''}, réessaie`;e.target.value=''};
  // rappels : l'appareil s'abonne, la base envoie même quand l'app est fermée
- const ra=document.createElement('div');ra.className='rap';
+ const ra=el('rp-c');
  const peut='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,octets=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
  const inscrit=async()=>peut?(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription():null;
  async function abonner(){const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:octets(window.CONFIG.rappels)}),k=s.toJSON();
@@ -103,18 +103,21 @@ if(!url){
  async function arrete(){const s=await inscrit();if(!s)return;verif(await sb.from('abonnements').delete().eq('endpoint',s.endpoint));await s.unsubscribe()}
  async function dessR(mot){
   const on=peut&&Notification.permission==='granted'&&await inscrit().catch(()=>null);
-  const t=mot||(!peut?"Ouvre l'app depuis l'icône de ton écran d'accueil pour activer les rappels.":Notification.permission==='denied'?'Les notifications sont bloquées. Autorise-les dans les réglages de ton téléphone, à « Mon budget ».':on?'Activés sur cet appareil.':'Reçois une notification quand il y a quelque chose à faire.');
-  ra.innerHTML='<h2>Rappels</h2><p class="info" role="status"></p><div class="act"></div>';ra.children[1].textContent=t;
-  const bt=(n,f,c)=>{const x=document.createElement('button');x.type='button';x.textContent=n;if(c)x.className=c;x.onclick=async()=>{x.disabled=true;let m;try{m=await f()}catch{m="Ça n'a pas marché. Vérifie ton internet et réessaie."}dessR(m)};ra.lastChild.append(x)};
-  if(!peut||Notification.permission==='denied')return ra.lastChild.remove();
-  if(!on)return bt('Activer les rappels',async()=>{if(await Notification.requestPermission()==='granted')await abonner()},'main');
-  bt('Envoyer un essai',async()=>{await abonner();const{data,error}=await sb.functions.invoke('rappels',{body:{}});if(error)throw error;return data.recus?'Essai envoyé, il arrive dans quelques secondes.':"L'essai n'est pas parti. Arrête les rappels, puis réactive-les."});
-  bt('Arrêter',arrete);
-  // ces rappels se coupent un par un
-  for(const[k,nom]of[['paiement','La veille d\'un paiement'],['anniv','Avant un anniversaire'],['soir','Chaque soir à 21 h']]){const l=document.createElement('label'),c=document.createElement('input');l.className='chk';l.htmlFor=c.id='r-'+k;c.type='checkbox';c.checked=docs.get('reglages/rappels')?.[k]!==false;l.append(c,' '+nom);ra.append(l);
-   c.onchange=async()=>{c.disabled=true;let m;try{await db.lot([['reglages/rappels',{[k]:c.checked}]]);m=c.checked?'Rappel activé.':'Rappel coupé.'}catch{m="Ça n'a pas marché. Vérifie ton internet et réessaie."}dessR(m)}}}
- dessR();el('adj').addEventListener('click',()=>dessR());
- el('da').append(ra,im,b);
+  const t=mot||(!peut?"Ouvre l'app depuis l'icône de ton écran d'accueil pour activer les rappels.":Notification.permission==='denied'?'Les notifications sont bloquées. Autorise-les dans les réglages de ton téléphone, à « Mon budget ».':on?'':'Reçois une notification quand il y a quelque chose à faire.');
+  const act=document.createElement('div'),dit=document.createElement('p');act.className='act';dit.className='info';dit.setAttribute('role','status');dit.textContent=t;
+  const bt=(n,f,c)=>{const x=document.createElement('button');x.type='button';x.textContent=n;if(c)x.className=c;x.onclick=async()=>{x.disabled=true;let m;try{m=await f()}catch{m="Ça n'a pas marché. Vérifie ton internet et réessaie."}dessR(m)};act.append(x)};
+  if(on){bt('Envoyer un essai',async()=>{await abonner();const{data,error}=await sb.functions.invoke('rappels',{body:{}});if(error)throw error;return data.recus?'Essai envoyé, il arrive dans quelques secondes.':"L'essai n'est pas parti. Arrête les rappels, puis réactive-les."});bt('Tout arrêter',arrete)}
+  else if(peut&&Notification.permission!=='denied')bt('Activer les rappels',async()=>{if(await Notification.requestPermission()==='granted')await abonner()},'main');
+  // chaque rappel se coupe seul, pour tous les appareils
+  const n=docs.get('categories/epargne')?.achat?.montant,L=[['Chaque mois',[['envoi','Tu envoies ton reste ?','Le 1er, vers 16 h'],['verse','Ton épargne est versée ?','Le 2, vers 10 h'],['achat',`Ton achat${n?` de ${String(n).replace('.',',')} €`:''} est passé ?`,'Le 4, vers 18 h']]],['Quand il faut',[['paiement','Paiements','La veille, vers 18 h'],['anniv','Anniversaires','Quelques jours avant'],['soir','Compte rendu Revolut','Chaque soir, à 21 h']]]];
+  const listes=L.flatMap(([titre,l])=>{const h=document.createElement('h2'),u=document.createElement('div');h.textContent=titre;u.className='it';
+   for(const[k,nom,quand]of l){const a=document.createElement('label'),s=document.createElement('span'),q=document.createElement('small'),c=document.createElement('input');a.htmlFor=c.id='r-'+k;c.type='checkbox';c.setAttribute('role','switch');c.checked=docs.get('reglages/rappels')?.[k]!==false;q.textContent=quand;s.append(nom,q);a.append(s,c);u.append(a);
+    c.onchange=async()=>{c.disabled=true;try{await db.lot([['reglages/rappels',{[k]:c.checked}]]);dit.textContent=c.checked?'Rappel activé.':'Rappel coupé.'}catch{c.checked=!c.checked;dit.textContent="Ça n'a pas marché. Vérifie ton internet et réessaie."}c.disabled=false;c.focus()}}
+   return[h,u]});
+  // pas encore activé : le bouton d'abord
+  ra.replaceChildren(...on?[...listes,dit,act]:[dit,act,...listes])}
+ for(const i of['rap','rapr']){el(i).hidden=false;el(i).onclick=()=>{dessR();el('rp').showModal();el('rp').scrollTop=0}}
+ el('da').append(im,b);
 }
 if('serviceWorker'in navigator)navigator.serviceWorker.onmessage=e=>{const l=e.data?.lien;if(/^\.\/\?q=[a-z]+$/.test(l))location.href=l};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
