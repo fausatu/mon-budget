@@ -70,17 +70,21 @@ language sql stable set search_path = '' as $$
         union all select 'anniv', string_agg(nom || ', le ' || replace(to_char(le, 'FMDD') || ' ', '1 ', case to_char(le, 'FMDD') when '1' then '1er ' else '1 ' end) || (array['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'])[extract(month from le)::int]
             || case when virement then '. Pense à ton petit virement.' when idees = 0 then '. Pas encore d''idée de cadeau.' when idees = 1 then '. 1 idée notée.' else '. ' || idees || ' idées notées.' end, E'\n' order by le, nom), false
           from (select a.id, a.donnees->>'nom' nom, jsonb_array_length(coalesce(a.donnees->'idees', '[]')) idees, a.donnees->>'jour' jour, coalesce((a.donnees->>'virement')::boolean, false) virement, d.j + v le
-                from d, public.documents a, unnest(case when a.donnees->>'virement' = 'true' then array[3] else array[7, 21] end) v where a.collection = 'anniversaires') a
+                from d, public.documents a, unnest(case when a.donnees->>'virement' = 'true' then array[3] else array[7, 21] end) v where a.collection = 'anniversaires' and a.donnees->>'souhait' is distinct from 'true') a
           where (jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
             -- déjà acheté ou envoyé : plus de rappel
-            and not exists (select 1 from public.documents y where y.collection = 'paiements' and y.donnees->>'anniv' = a.id and y.donnees->>'date' = le::text and (y.donnees->>'paye')::boolean))
+            and not exists (select 1 from public.documents y where y.collection = 'paiements' and y.donnees->>'anniv' = a.id and y.donnees->>'date' = le::text and (y.donnees->>'paye')::boolean)
+        -- juste à souhaiter : le jour même
+        union all select 'souhait', string_agg(nom, ', ' order by nom) || case when count(*) > 1 then '. Pense à leur souhaiter.' else '. Pense à lui souhaiter.' end, false
+          from (select a.donnees->>'nom' nom, a.donnees->>'jour' jour, d.j le from d, public.documents a where a.collection = 'anniversaires' and a.donnees->>'souhait' = 'true') a
+          where jour = to_char(le, 'MM-DD') or jour = '02-29' and to_char(le, 'MM-DD') = '02-28' and to_char(le + 1, 'MM-DD') = '03-01')
   select r.id, r.jour, r.heure, r.titre, coalesce(p.texte, r.texte), case when p.resilier then './?q=resilier' else r.lien end, r.dernier, r.le
   from d cross join public.rappels r left join q on q.id = replace(r.id, '-relance', '') left join p on p.id = r.id
   where extract(hour from p_maintenant) between r.heure and r.heure + 3
     and (r.dernier is null or r.dernier < d.j) and not coalesce(q.oui, false)
     and not exists (select 1 from public.documents where collection = 'reglages' and id = 'rappels' and donnees->>regexp_replace(r.id, '-(note|relance)$', '') = 'false')
     and case when r.id like '%-relance' then coalesce(d.j > q.non and (d.j - q.non) % 2 = 0, false)
-      when r.id like 'paiement%' or r.id = 'anniv' then p.texte is not null
+      when r.id like 'paiement%' or r.id in ('anniv', 'souhait') then p.texte is not null
       when r.le is not null then r.le = d.j
       when r.jour is null then true
       else q.non is null and least(r.jour, extract(day from date_trunc('month', p_maintenant) + interval '1 month - 1 day')) = extract(day from p_maintenant) end
